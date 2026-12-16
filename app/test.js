@@ -23,4 +23,15 @@ assert.ok(c.subarray(0, 131).equals(cfg.subarray(0, 131))); assert.throws(() => 
 assert.ok(L.validate('config', Buffer.alloc(254))); assert.ok(L.validate('keymapWin', Buffer.alloc(1024)));
 const kc = L.encodeKeyColors(Buffer.alloc(2048), 4, { 122: [1, 2, 3] }); assert.deepEqual(L.decodeKeyColors(kc)[4][122], [1, 2, 3]);
 for (const mac of [true, false]) for (const de of [true, false]) for (const g of K.groups(mac, de)) for (const [n, v] of g.items) assert.ok(n && Number.isInteger(v) && !/NaN|undefined/.test(n) && (v & 0xff || v === 0 || v >>> 24), g.id + n);
+// Übersetzung: jeder Text hat eine englische Fassung, Platzhalter stimmen, beide Sprachen bieten dieselben Codes
+const T = require('./ui/i18n'), src = ['main.js', 'air96.js', 'ui/app.js', 'ui/keys.js'].map(f => fs.readFileSync(__dirname + '/' + f, 'utf8')).join('\n'), html = fs.readFileSync(__dirname + '/ui/index.html', 'utf8');
+const used = [...src.matchAll(/\bT\('([^']+)'/g)].concat([...html.matchAll(/data-[ia]="([^"]+)"/g)]).map(m => m[1]).filter(s => !['Tastatur'].includes(s));
+for (const s of used) assert.ok(Object.hasOwn(T.EN, s), 'Übersetzung fehlt: ' + s);
+for (const [de, en] of Object.entries(T.EN)) assert.deepEqual(de.match(/\{\d\}/g), en.match(/\{\d\}/g), de);
+for (const mac of [true, false]) for (const de of [true, false]) {
+  T.set('de'); const a = K.groups(mac, de); T.set('en'); const b = K.groups(mac, de);
+  assert.deepEqual(a.map(g => g.items.map(i => i[1])), b.map(g => g.items.map(i => i[1])));
+  if (de) for (const c of 'ÄÖÜß') assert.ok(b[0].items.some(i => i[0] === c), c);
+  for (const g of b) if (g.id !== 'zeichen') for (const [n] of g.items) assert.ok(!/[äöüßÄÖ]|Strg|Entf|Bild |Licht/.test(n.replace(/[^+⌘⇧⌃⌥]$/, '')), 'nicht übersetzt: ' + n);
+}
 console.log('Alle Prüfungen bestanden');

@@ -37,3 +37,7 @@ footer{display:flex;align-items:center;gap:10px;padding:10px 20px;border-top:1px
 @keyframes flow{to{background-position:0 200%}}@keyframes breathe{50%{opacity:.15}}@keyframes hue{to{filter:hue-rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.strip{animation:none!important}}
 #access{justify-content:center;margin-top:20px}
+
+#offline>.opensettings{position:absolute;top:12px;right:20px}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--text);padding:22px 24px;width:min(520px,90vw)}dialog::backdrop{background:#0007}
+.setting{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:18px}dialog p{margin:10px 0 18px}

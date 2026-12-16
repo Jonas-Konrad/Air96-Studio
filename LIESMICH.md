@@ -11,6 +11,10 @@ Programm für die NuPhy Air96, erste Version (USB 05AC:024F). Es ändert Tastenb
 2. `Air96 Studio.exe` starten. Das Programm ist nicht signiert. Meldet sich SmartScreen, „Weitere Informationen“ und dann „Trotzdem ausführen“ wählen.
 3. NuPhy Console vorher beenden, damit nicht zwei Programme gleichzeitig schreiben.
 
+## Sprache und Umlaute
+- Das Programm startet auf Englisch. Unter „Settings“ lässt es sich auf Deutsch umstellen. Diese Anleitung nennt die deutschen Bezeichnungen.
+- Davon unabhängig ist das Tastaturlayout (US oder Deutsch), ebenfalls in den Einstellungen. Mit „Deutsch“ lassen sich in beiden Sprachen Ä, Ö, Ü und ß belegen. Das Layout muss zu dem in macOS oder Windows passen, denn die Tastatur sendet nur Tastennummern.
+
 ## Gut zu wissen
 - Einstellen geht nur im Kabelbetrieb (Schalter hinten in der Mitte).
 - Mac- und Windows-Stellung haben getrennte Belegungen und Lichtwerte.

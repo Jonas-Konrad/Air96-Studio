@@ -1,6 +1,7 @@
 // Tastencodes: 4 Byte = Typ, (Nutzungsseite hoch), Modifikatoren, Code
 (function (root) {
   'use strict';
+  const T = root.T || require('./i18n');
   const SLOT_BASE = 132, SLOT_FN = 180, SLOTS = 48, FREE_FROM = 37, FREE_TO = 46;
   const letters = 'abcdefghijklmnopqrstuvwxyz'.split('');
   const US = { 0x28: 'Enter', 0x29: 'Esc', 0x2a: '⌫', 0x2b: 'Tab', 0x2c: 'Leertaste', 0x2d: '-', 0x2e: '=', 0x2f: '[', 0x30: ']', 0x31: '\\', 0x32: '#', 0x33: ';', 0x34: '\'', 0x35: '`', 0x36: ',', 0x37: '.', 0x38: '/', 0x39: 'Caps Lock',
@@ -24,18 +25,18 @@
   const type = v => v >>> 24;
   function label(v, mac, de) {
     v >>>= 0;
-    if (!v) return 'Keine Funktion';
-    if (SPECIAL[v]) return SPECIAL[v];
+    if (!v) return T('Keine Funktion');
+    if (SPECIAL[v]) return T(SPECIAL[v]);
     const code = v & 0xff, mods = (v >>> 8) & 0xff;
     const M = mac ? MODS_MAC : MODS_WIN;
-    if ((type(v) === 6 || type(v) === 0) && code >= 0xe0 && code <= 0xe7 && !mods) return M[code.toString(16)];
+    if ((type(v) === 6 || type(v) === 0) && code >= 0xe0 && code <= 0xe7 && !mods) return T(M[code.toString(16)]);
     if (type(v) === 0 && !((v >>> 16) & 0xff)) {
-      const k = (de ? DE : US)[code] || (code ? 'Code ' + code.toString(16) : '');
+      const k = T((de ? DE : US)[code] || '') || (code ? 'Code ' + code.toString(16) : '');
       const c = mac ? COMBO_MAC : COMBO_WIN;
-      return c.filter((_, i) => mods >> i & 1).join('') + k;
+      return c.filter((_, i) => mods >> i & 1).map(x => T(x)).join('') + k;
     }
-    if (type(v) === 4) return MEDIA[v & 0xffff] || 'Medien ' + (v & 0xffff).toString(16);
-    if (type(v) === 7) return MOUSE[code] || 'Maus ' + code.toString(16);
+    if (type(v) === 4) return MEDIA[v & 0xffff] ? T(MEDIA[v & 0xffff]) : T('Medien {0}', (v & 0xffff).toString(16));
+    if (type(v) === 7) return MOUSE[code] ? T(MOUSE[code]) : T('Maus {0}', code.toString(16));
     return 'Code ' + v.toString(16).padStart(8, '0');
   }
   // Tasten vom Typ 02 verweisen auf ein Paar aus Normal- und Fn-Belegung
@@ -51,7 +52,7 @@
     if (n < 0) {
       if (value === null) return m;
       n = freeSlot(m);
-      if (n < 0) throw new Error('Alle 10 freien Fn-Plätze sind belegt.');
+      if (n < 0) throw new Error(T('Alle 10 freien Fn-Plätze sind belegt.'));
       m[SLOT_BASE + n] = m[idx]; m[idx] = (0x02000000 | n) >>> 0;
     }
     if (value === null && n >= FREE_FROM && n <= FREE_TO) { // selbst angelegten Platz wieder auflösen
@@ -88,14 +89,14 @@
       : [['Bereich fotografieren', combo(10, ch('S'))], ['Bildschirm sperren', combo(8, ch('L'))], ['Zwischenablage-Verlauf', combo(8, ch('V'))], ['Desktop zeigen', combo(8, ch('D'))], ['Explorer', combo(8, ch('E'))], ['Aufgabenansicht', combo(8, 0x2b)], ['Emoji', combo(8, ch('.'))], ['Fenster schließen', combo(4, 0x3d)], ['Task-Manager', combo(3, 0x29)]];
     const l = (codes, t = 0) => codes.map(c => { const v = ((t << 24) | c) >>> 0; return [label(v, mac, de), v]; });
     return [
-      { id: 'zeichen', name: 'Zeichen', items: l([...range(0x04, 0x1d)].sort((a, b) => (de ? DE : US)[a] < (de ? DE : US)[b] ? -1 : 1).concat(range(0x1e, 0x27), range(0x2d, 0x31), range(0x33, 0x38), 0x64)) },
-      { id: 'steuer', name: 'Steuerung', items: l([0x29, 0x2b, 0x28, 0x2a, 0x2c, 0x4c, 0x49, 0x4a, 0x4d, 0x4b, 0x4e, 0x50, 0x51, 0x52, 0x4f, 0x39, 0x46, 0x47, 0x48, 0x65]).concat(l(range(0xe0, 0xe7), 6), [['Fn', 0x20000000]]) },
-      { id: 'f', name: 'F-Tasten', items: l([...range(0x3a, 0x45), ...range(0x68, 0x73)]) },
-      { id: 'num', name: 'Ziffernblock', items: l([...range(0x59, 0x62), 0x63, 0x85, 0x54, 0x55, 0x56, 0x57, 0x58, 0x53, 0x67]) },
-      { id: 'kuerzel', name: 'Kürzel', combo: true, items: common.concat(sys) },
-      { id: 'medien', name: 'Medien', items: l(Object.keys(MEDIA).map(Number), 4) },
-      { id: 'maus', name: 'Maus', items: l(Object.keys(MOUSE).map(Number), 7) },
-      { id: 'tastatur', name: 'Tastatur', items: [0x0c000100, 0x0c000200, 0x0b000300, 0x12000300, 0x0e00000c, 0x0e00000d, 0x0e00000e, 0x0e00000f, 0x0e000012].map(v => [SPECIAL[v], v]).concat([['Keine Funktion', 0]]) },
+      { id: 'zeichen', name: T('Zeichen'), items: l([...range(0x04, 0x1d)].sort((a, b) => (de ? DE : US)[a] < (de ? DE : US)[b] ? -1 : 1).concat(range(0x1e, 0x27), range(0x2d, 0x31), range(0x33, 0x38), 0x64)) },
+      { id: 'steuer', name: T('Steuerung'), items: l([0x29, 0x2b, 0x28, 0x2a, 0x2c, 0x4c, 0x49, 0x4a, 0x4d, 0x4b, 0x4e, 0x50, 0x51, 0x52, 0x4f, 0x39, 0x46, 0x47, 0x48, 0x65]).concat(l(range(0xe0, 0xe7), 6), [['Fn', 0x20000000]]) },
+      { id: 'f', name: T('F-Tasten'), items: l([...range(0x3a, 0x45), ...range(0x68, 0x73)]) },
+      { id: 'num', name: T('Ziffernblock'), items: l([...range(0x59, 0x62), 0x63, 0x85, 0x54, 0x55, 0x56, 0x57, 0x58, 0x53, 0x67]) },
+      { id: 'kuerzel', name: T('Kürzel'), combo: true, items: common.concat(sys).map(([n, v]) => [T(n), v]) },
+      { id: 'medien', name: T('Medien'), items: l(Object.keys(MEDIA).map(Number), 4) },
+      { id: 'maus', name: T('Maus'), items: l(Object.keys(MOUSE).map(Number), 7) },
+      { id: 'tastatur', name: T('Tastatur'), items: [0x0c000100, 0x0c000200, 0x0b000300, 0x12000300, 0x0e00000c, 0x0e00000d, 0x0e00000e, 0x0e00000f, 0x0e000012].map(v => [T(SPECIAL[v]), v]).concat([[T('Keine Funktion'), 0]]) },
     ];
   }
   root.Keys = { label, get, set, slotOf, freeSlot, groups, CODES, MODCODES };

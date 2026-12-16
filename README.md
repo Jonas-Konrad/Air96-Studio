@@ -4,13 +4,14 @@ Unofficial configuration app for the **NuPhy Air96, first version (V1)**. It cha
 
 ![Air96 Studio](bilder/titelbild.png)
 
-The app and the detailed guide ([LIESMICH.md](LIESMICH.md)) are currently in **German**. A translation is very welcome.
+The app is in **English** by default and can be switched to German under Settings. The detailed guide ([LIESMICH.md](LIESMICH.md)) is in German.
 
 ## Features
 - Assign characters, shortcuts, media keys, mouse buttons or nothing at all to any key
 - Separate profiles for the Mac and Windows switch positions, plus an Fn layer (up to 10 additional keys per profile)
 - Backlight effects, brightness, speed, and individual colors per key
 - Side light effect, color, brightness and speed
+- English and German interface; US and German keyboard layout (Ä, Ö, Ü, ß) in either language
 - Backup and restore; an automatic backup is made before the first change after each start
 
 ## Status

@@ -1,7 +1,7 @@
 'use strict';
 // USB-Protokoll der NuPhy Air96 V1 (VID 05AC / PID 024F, "BY Tech", Firmware 1.07).
 // Alles wird im Flash der Tastatur gespeichert und gilt an jedem Rechner.
-const HID = require('node-hid');
+const HID = require('node-hid'), T = require('./ui/i18n');
 const VID = 0x05ac, PID = 0x024f, NAME = /air96/i;
 
 const CMD = { // Lesen = Report 5 + Befehl|0x80, Schreiben = Report 6 + Befehl
@@ -24,13 +24,13 @@ const GROUP_BASE = 0x20, GROUPS = 5, GROUP_SIZE = 378, CHANNEL = 126;
 const paletteOffset = (p, hw, slot) => p * 504 + hw * 21 + slot * 3;
 
 function validate(name, data) {
-  if (data.length !== CMD[name].size) return 'falsche Länge';
+  if (data.length !== CMD[name].size) return T('falsche Länge');
   if (name === 'config') {
-    for (const o of [6, 8 + 121, 8 + PROFILE_SIZE + 121]) if (data[o] !== 0x5a || data[o + 1] !== 0xa5) return 'Prüfmarke fehlt';
+    for (const o of [6, 8 + 121, 8 + PROFILE_SIZE + 121]) if (data[o] !== 0x5a || data[o + 1] !== 0xa5) return T('Prüfmarke fehlt');
   }
   if (name.startsWith('keymap')) {
     let n = 0; for (let i = 0; i < 132; i++) if (data.readUInt32BE(i * 4)) n++;
-    if (n < 60) return 'Belegung fast leer';
+    if (n < 60) return T('Belegung fast leer');
   }
   return null;
 }
@@ -38,7 +38,7 @@ function validate(name, data) {
 function find() {
   const all = HID.devices().filter(d => d.vendorId === VID && d.productId === PID);
   const ours = all.filter(d => NAME.test(d.product || ''));
-  if (!ours.length) return { found: false, other: all.length ? (all[0].product || 'unbekannte Tastatur') : null };
+  if (!ours.length) return { found: false, other: all.length ? (all[0].product || T('unbekannte Tastatur')) : null };
   const vendor = ours.filter(d => d.usagePage === 0xff00);
   // Windows legt je Report-Sammlung ein eigenes Gerät an (Col05 = Befehle, Col06 = Daten)
   const col = n => vendor.find(d => new RegExp('col0?' + n + '(?![0-9])', 'i').test(d.path));
@@ -56,12 +56,12 @@ class Air96 {
   run(fn) {
     const p = this.queue.then(async () => {
       const dev = find();
-      if (!dev.found) throw new Error('Keine Air96 per USB-Kabel gefunden.');
+      if (!dev.found) throw new Error(T('Keine Air96 per USB-Kabel gefunden.'));
       let req, dat;
       try {
         req = new HID.HID(dev.request, { nonExclusive: true });
         dat = dev.data === dev.request ? req : new HID.HID(dev.data, { nonExclusive: true });
-      } catch (e) { if (req) req.close(); throw Object.assign(new Error('Tastatur lässt sich nicht öffnen: ' + e.message), { code: 'ZUGRIFF' }); }
+      } catch (e) { if (req) req.close(); throw Object.assign(new Error(T('Tastatur lässt sich nicht öffnen: {0}', e.message)), { code: 'ZUGRIFF' }); }
       try { return await fn({ req, dat }); } finally { if (dat !== req) dat.close(); req.close(); }
     });
     this.queue = p.catch(() => {});
@@ -75,7 +75,7 @@ class Air96 {
     const r = Buffer.from(h.dat.getFeatureReport(6, 1032));
     // Adresse mitprüfen, sonst verwechselt ein gleichzeitig zugreifendes Programm Mac- und Windows-Belegung (Licht-Blöcke melden 0)
     const wantAddr = name === 'config' || name.startsWith('keymap') ? c.addr : 0;
-    if (r[0] !== 6 || r[1] !== (c.cmd | 0x80) || r[2] !== wantAddr) throw new Error('unerwartete Antwort');
+    if (r[0] !== 6 || r[1] !== (c.cmd | 0x80) || r[2] !== wantAddr) throw new Error(T('unerwartete Antwort'));
     return Buffer.from(r.subarray(8, 8 + c.size));
   }
   // Beim Speichern liefert die Tastatur kurz halbe Daten: erst zwei gleiche, gültige Antworten zählen.
@@ -90,11 +90,11 @@ class Air96 {
       } catch (e) { why = e.message; prev = null; }
       await sleep(i < 4 ? 40 : 150);
     }
-    throw new Error(`Lesen fehlgeschlagen (${name}: ${why || 'Daten nicht stabil'})`);
+    throw new Error(T('Lesen fehlgeschlagen ({0}: {1})', name, why || T('Daten nicht stabil')));
   }
   async _write(h, name, data) {
     const bad = validate(name, data);
-    if (bad) throw new Error(`Schreiben abgebrochen (${name}: ${bad})`);
+    if (bad) throw new Error(T('Schreiben abgebrochen ({0}: {1})', name, bad));
     const c = CMD[name];
     const out = Buffer.alloc(1032);
     out[0] = 6; out[1] = c.cmd; out[2] = c.addr;
@@ -106,9 +106,9 @@ class Air96 {
       await sleep(250);
       const back = await this._read(h, name);
       if (back.equals(data)) return;
-      last = 'Rücklesen weicht ab';
+      last = T('Rücklesen weicht ab');
     }
-    throw new Error(`Schreiben fehlgeschlagen (${name}: ${last})`);
+    throw new Error(T('Schreiben fehlgeschlagen ({0}: {1})', name, last));
   }
 
   readAll() {
@@ -165,7 +165,7 @@ function decodeConfig(c) {
   };
   return { active: c[0] === 1 ? 1 : 0, profiles: [prof(0), prof(1)] };
 }
-const int = (v, min, max, what) => { if (!Number.isInteger(v) || v < min || v > max) throw new Error('Ungültiger Wert: ' + what); return v; };
+const int = (v, min, max, what) => { if (!Number.isInteger(v) || v < min || v > max) throw new Error(T('Ungültiger Wert: {0}', T(what))); return v; };
 
 function encodeLight(cfg, p, s) {
   const c = Buffer.from(cfg), b = profileBase(int(p, 0, 1, 'Profil'));

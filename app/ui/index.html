@@ -1,19 +1,20 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Air96 Studio</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Air96 Studio</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
 <link rel="stylesheet" href="style.css"></head><body>
 <header>
-  <div class="status" id="status" role="status"><i></i><span>Suche Tastatur …</span></div>
-  <div class="seg" id="profile" role="group" aria-label="Schalterstellung der Tastatur"><button data-p="0">Mac</button><button data-p="1">Windows</button></div>
-  <nav class="seg" id="tabs" aria-label="Bereich"><button data-t="keys">Tasten</button><button data-t="light">Tastenlicht</button><button data-t="side">Seitenstreifen</button></nav>
+  <div class="status" id="status" role="status"><i></i><span data-i="Suche Tastatur …">Suche Tastatur …</span></div>
+  <div class="seg" id="profile" role="group" data-a="Schalterstellung der Tastatur" aria-label="Schalterstellung der Tastatur"><button data-p="0">Mac</button><button data-p="1">Windows</button></div>
+  <nav class="seg" id="tabs" data-a="Bereich" aria-label="Bereich"><button data-t="keys" data-i="Tasten">Tasten</button><button data-t="light" data-i="Tastenlicht">Tastenlicht</button><button data-t="side" data-i="Seitenstreifen">Seitenstreifen</button></nav>
   <div class="grow"></div>
-  <button id="export" class="quiet">Sichern …</button><button id="import" class="quiet">Einspielen …</button><button id="backups" class="quiet">Auto-Sicherungen</button>
+  <button id="export" class="quiet" data-i="Sichern …">Sichern …</button><button id="import" class="quiet" data-i="Einspielen …">Einspielen …</button><button id="backups" class="quiet" data-i="Auto-Sicherungen">Auto-Sicherungen</button><button class="quiet opensettings" data-i="Einstellungen">Einstellungen</button>
 </header>
 <main>
   <p id="hint"></p>
-  <section id="board" aria-label="Tastatur"><div class="strip" id="stripL"></div><div id="caps"></div><div class="strip" id="stripR"></div></section>
+  <section id="board" data-a="Tastatur" aria-label="Tastatur"><div class="strip" id="stripL"></div><div id="caps"></div><div class="strip" id="stripR"></div></section>
   <section id="panel"></section>
 </main>
-<footer id="savebar" hidden><span id="count"></span><div class="grow"></div><button id="discard" class="quiet">Verwerfen</button><button id="save" class="primary">Auf Tastatur speichern</button></footer>
+<footer id="savebar" hidden><span id="count"></span><div class="grow"></div><button id="discard" class="quiet" data-i="Verwerfen">Verwerfen</button><button id="save" class="primary" data-i="Auf Tastatur speichern">Auf Tastatur speichern</button></footer>
 <div id="toast" role="alert" hidden></div>
-<div id="offline" hidden><div><h1 id="offtitle">Air96 per USB-Kabel anschließen</h1><p id="offtext"></p><div class="row" id="access" hidden><button id="privacy" class="primary">Eingabeüberwachung öffnen</button><button id="restart">App neu starten</button></div></div></div>
-<script src="data.js"></script><script src="keys.js"></script><script src="app.js"></script></body></html>
+<div id="offline" hidden><button class="quiet opensettings" data-i="Einstellungen">Einstellungen</button><div><h1 id="offtitle">Air96 per USB-Kabel anschließen</h1><p id="offtext"></p><div class="row" id="access" hidden><button id="privacy" class="primary" data-i="Eingabeüberwachung öffnen">Eingabeüberwachung öffnen</button><button id="restart" data-i="App neu starten">App neu starten</button></div></div></div>
+<dialog id="settings"></dialog>
+<script src="i18n.js"></script><script src="data.js"></script><script src="keys.js"></script><script src="app.js"></script></body></html>
