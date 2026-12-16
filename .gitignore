@@ -5,3 +5,4 @@ fertig/
 entwicklung/*.png
 .DS_Store
 .claude/
+*.dmg

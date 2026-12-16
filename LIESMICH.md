@@ -3,7 +3,7 @@
 Programm für die NuPhy Air96, erste Version (USB 05AC:024F). Es ändert Tastenbelegung, Tastenlicht und Seitenstreifen. Alles wird in der Tastatur selbst gespeichert und gilt danach an jedem Gerät, auch über Bluetooth und ohne dieses Programm.
 
 ## Mac (Apple-Chip)
-1. `Air96-Studio-Mac.zip` entpacken und „Air96 Studio“ in den Ordner „Programme“ ziehen.
+1. `Air96-Studio-Mac.dmg` öffnen und „Air96 Studio“ auf „Programme“ ziehen. (Kein ZIP: Manche Entpacker entfernen die Ausführungsrechte, dann lässt sich die App nicht öffnen.)
 2. App öffnen. macOS blockiert beim ersten Start den Zugriff auf die Tastatur. Über den angezeigten Knopf „Eingabeüberwachung“ öffnen, „Air96 Studio“ einschalten und die App neu starten.
 
 ## Windows 10/11 (64 Bit)
@@ -24,7 +24,7 @@ Programm für die NuPhy Air96, erste Version (USB 05AC:024F). Es ändert Tastenb
 `Standardprofil.json` enthält das Windows-Profil (Y/Z und Komma-Taste im Ziffernblock für Deutsch angepasst) und die Mac-Belegung vom 16.12.2026. Tastenlicht und Seitenstreifen sind in beiden Stellungen aus. Mit „Einspielen“ auf die Tastatur schreiben.
 
 ## Aus dem Quellcode bauen
-Node.js installieren, dann im Ordner `app`: `npm ci`, `npm test`, `npm start` (Probelauf), `node ../bauen.js` (beide Programme nach `fertig/`). Die Mac-App danach signieren: `codesign --force --deep -s - "fertig/Air96 Studio-darwin-arm64/Air96 Studio.app"`. macOS verlangt nach jedem Neubau erneut die Freigabe unter „Eingabeüberwachung“.
+Node.js installieren, dann im Ordner `app`: `npm ci`, `npm test`, `npm start` (Probelauf), `node ../bauen.js` (beide Programme nach `fertig/`). Die Mac-App danach signieren: `codesign --force --deep -s - "fertig/Air96 Studio-darwin-arm64/Air96 Studio.app"`. Zum Weitergeben als DMG packen (`hdiutil create -srcfolder … -format UDZO`). macOS verlangt nach jedem Neubau erneut die Freigabe unter „Eingabeüberwachung“.
 
 ## Protokoll (aus dem NuPhy-Treiber 1.0.3 und Messungen an der Tastatur, Firmware 1.07)
 Lesen: Feature-Report 5 `05 <Befehl|80> <Adresse> 00 00 00`, dann Report 6 abholen. Schreiben: Report 6 (1032 Byte) `06 <Befehl> <Adresse> 00 40 00 00 00` + Daten; bei der Konfiguration steht statt `40` eine `00`.
