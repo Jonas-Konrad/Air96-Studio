@@ -1,0 +1,19 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Air96 Studio</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<link rel="stylesheet" href="style.css"></head><body>
+<header>
+  <div class="status" id="status" role="status"><i></i><span>Suche Tastatur …</span></div>
+  <div class="seg" id="profile" role="group" aria-label="Schalterstellung der Tastatur"><button data-p="0">Mac</button><button data-p="1">Windows</button></div>
+  <nav class="seg" id="tabs" aria-label="Bereich"><button data-t="keys">Tasten</button><button data-t="light">Tastenlicht</button><button data-t="side">Seitenstreifen</button></nav>
+  <div class="grow"></div>
+  <button id="export" class="quiet">Sichern …</button><button id="import" class="quiet">Einspielen …</button><button id="backups" class="quiet">Auto-Sicherungen</button>
+</header>
+<main>
+  <p id="hint"></p>
+  <section id="board" aria-label="Tastatur"><div class="strip" id="stripL"></div><div id="caps"></div><div class="strip" id="stripR"></div></section>
+  <section id="panel"></section>
+</main>
+<footer id="savebar" hidden><span id="count"></span><div class="grow"></div><button id="discard" class="quiet">Verwerfen</button><button id="save" class="primary">Auf Tastatur speichern</button></footer>
+<div id="toast" role="alert" hidden></div>
+<div id="offline" hidden><div><h1 id="offtitle">Air96 per USB-Kabel anschließen</h1><p id="offtext"></p><div class="row" id="access" hidden><button id="privacy" class="primary">Eingabeüberwachung öffnen</button><button id="restart">App neu starten</button></div></div></div>
+<script src="data.js"></script><script src="keys.js"></script><script src="app.js"></script></body></html>

@@ -1,0 +1,7 @@
+const {app,BrowserWindow}=require('electron'),fs=require('fs');app.whenReady().then(async()=>{const w=new BrowserWindow({width:1024,height:1024,show:false,transparent:true,frame:false,useContentSize:true,webPreferences:{offscreen:true}});
+const svg=fs.readFileSync(__dirname+'/icon.svg','base64');await w.loadURL('data:text/html,<body style="margin:0"></body>');
+const d=await w.webContents.executeJavaScript(`new Promise(r=>{const i=new Image();i.onload=()=>{const o={};for(const s of [16,32,48,64,128,256,512,1024]){const c=document.createElement('canvas');c.width=c.height=s;c.getContext('2d').drawImage(i,0,0,s,s);o[s]=c.toDataURL().split(',')[1]}r(o)};i.src='data:image/svg+xml;base64,${svg}'})`);
+const b=Object.fromEntries(Object.entries(d).map(([k,v])=>[k,Buffer.from(v,'base64')]));const out=__dirname+'/icons';fs.mkdirSync(out+'/i.iconset',{recursive:true});
+for(const s of [16,32,128,256,512]){fs.writeFileSync(`${out}/i.iconset/icon_${s}x${s}.png`,b[s]);fs.writeFileSync(`${out}/i.iconset/icon_${s}x${s}@2x.png`,b[s*2])}
+const z=[16,32,48,64,128,256];let off=6+16*z.length;const h=Buffer.alloc(off);h.writeUInt16LE(1,2);h.writeUInt16LE(z.length,4);z.forEach((s,i)=>{const o=6+i*16;h[o]=h[o+1]=s%256;h.writeUInt16LE(1,o+4);h.writeUInt16LE(32,o+6);h.writeUInt32LE(b[s].length,o+8);h.writeUInt32LE(off,o+12);off+=b[s].length});
+fs.writeFileSync(out+'/icon.ico',Buffer.concat([h,...z.map(s=>b[s])]));fs.writeFileSync(__dirname+'/app/ui/icon.png',b[256]);app.exit()})

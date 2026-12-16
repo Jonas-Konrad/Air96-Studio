@@ -1,0 +1,197 @@
+'use strict';
+const $ = s => document.querySelector(s), api = window.air96;
+const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) k in e ? (e[k] = v) : e.setAttribute(k, v); e.append(...kids); return e; };
+const pressed = (b, on) => b.setAttribute('aria-pressed', !!on);
+const S = { online: false, busy: false, dev: null, maps: null, profile: 0, tab: 'keys', sel: null, layer: 'base', group: 'zeichen', mods: 0, capture: false, german: navigator.language.startsWith('de'), paint: '#ff3b1f', slot: 0 };
+try { const g = localStorage.getItem('german'); if (g) S.german = g === '1'; } catch { }
+
+// Name, Nummer in der Tastatur, Tempo, Helligkeit, Farbe einstellbar (aus der NuPhy-Treiberkonfiguration der Air96)
+const EFFECTS = [['Aus', 0, 0, 0, 0], ['Dauerlicht', 1, 0, 1, 1], ['Atmend', 3, 1, 1, 1], ['Regenbogenrad', 2, 1, 1, 0], ['Regenbogen-Roulette', 13, 1, 1, 1], ['Wegblitzen', 19, 1, 1, 1], ['Wellenringe', 20, 1, 1, 1], ['Sternenfunkeln', 16, 1, 1, 1], ['Neonstrom', 7, 1, 1, 1], ['Reaktion auf Tasten', 17, 1, 1, 1], ['Sinuswelle', 12, 1, 1, 1], ['Windmühle', 28, 1, 1, 0], ['Bunter Wasserfall', 30, 1, 1, 0], ['Blüte', 14, 1, 1, 0]].filter(e => e[1] <= 29);
+const SIDE_EFFECTS = [['Aus', 0], ['Regenbogen', 1], ['Farbzyklus', 2], ['Einfarbig', 3], ['Atmend', 4], ['Farbe läuft', 5]];
+const SIDE_COLORS = [['Rot', '#ff0000'], ['Grün', '#00e000'], ['Blau', '#1030ff'], ['Gelb', '#ffe000'], ['Pink', '#ff00d0'], ['Hellblau', '#00d8ff'], ['Orange', '#ff7a00']];
+const PRINT = { Backspace: '⌫', Enter: 'Enter', PrtSc: 'Screenshot', Delete: 'Del', CapsLock: 'Caps', LShift: 'Shift links', RShift: 'Shift rechts', LCtrl: 'Ctrl links', RCtrl: 'Ctrl rechts', Space: 'Leertaste', Up: '↑', Down: '↓', Left: '←', Right: '→' };
+const keyName = k => k[5] === 112 ? 'Num Enter' : k[5] === 11 ? (S.profile ? 'Win links' : 'Opt links') : k[5] === 17 ? (S.profile ? 'Alt links' : 'Cmd links') : k[5] === 53 ? (S.profile ? 'Alt rechts' : 'Cmd rechts') : (PRINT[k[0]] || k[0]);
+const hex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''), rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const map = () => S.maps[S.profile], orig = () => S.dev.keymaps[S.profile];
+const light = () => S.dev.light.profiles[S.profile];
+const changedIn = p => S.maps ? LAYOUT.filter(k => differs(S.maps[p], S.dev.keymaps[p], k[5])).length : 0;
+const differs = (a, b, i) => ['base', 'fn'].some(l => Keys.get(a, i, l) !== Keys.get(b, i, l));
+window.hasUnsaved = () => !!(S.online && (changedIn(0) || changedIn(1)));
+
+let toastT;
+function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.className = err ? 'err' : ''; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, err ? 8000 : 2600); }
+async function work(fn) { if (S.busy) return; S.busy = true; document.body.style.cursor = 'progress'; try { return await fn(); } catch (e) { toast(e.message.replace(/^\[\w+\] /, ''), true); } finally { S.busy = false; document.body.style.cursor = ''; render(); } }
+
+async function load(keepProfile) {
+  const d = await api.read(); const pending = window.hasUnsaved();
+  S.dev = d; if (!pending) S.maps = d.keymaps.map(m => m.slice());
+  if (!keepProfile) S.profile = d.light.active;
+  S.online = true;
+}
+async function poll() {
+  if (!S.busy) try {
+    const i = await api.info();
+    if (i.found && !S.online) {
+      S.busy = true;
+      try { await load(); S.denied = false; }
+      catch (e) { // gefunden, aber kein Zugriff: nicht als "nicht angeschlossen" melden
+        S.denied = true; const mac = api.platform === 'darwin' && e.message.startsWith('[ZUGRIFF]');
+        $('#offtitle').textContent = mac ? 'macOS blockiert den Zugriff auf die Air96' : 'Die Air96 antwortet nicht'; $('#access').hidden = !mac;
+        $('#offtext').textContent = mac ? 'Die Tastatur ist angeschlossen. Schalte unter Datenschutz & Sicherheit → Eingabeüberwachung „Air96 Studio“ ein (bei Bedarf über „+“ hinzufügen) und starte die App danach neu. Das Programm zeichnet keine Tastendrücke auf.' : e.message.replace(/^\[\w+\] /, '') + ' Es wird automatisch erneut versucht.';
+      } finally { S.busy = false; render(); }
+    }
+    else if (!i.found && (S.online || S.denied || !$('#offtext').textContent)) {
+      S.online = false; S.denied = false; $('#offtitle').textContent = 'Air96 per USB-Kabel anschließen'; $('#access').hidden = true; $('#offtext').textContent = i.other ? `Gefunden wurde „${i.other}“. Dieses Programm schreibt nur auf die Air96 (erste Version).` : 'Der Schalter hinten muss in der mittleren Stellung (Kabelbetrieb) stehen. Über Bluetooth und 2,4 GHz lässt sich die Tastatur nicht einstellen. Gespeicherte Einstellungen gelten aber auch dort.'; render();
+    } else if (i.found) $('#status').title = 'Firmware ' + (i.firmware >> 8) + '.' + (i.firmware & 255).toString(16).padStart(2, '0');
+  } catch (e) { toast(e.message, true); }
+  setTimeout(poll, 2000);
+}
+window.addEventListener('focus', () => { if (S.online && !S.busy && !window.hasUnsaved()) work(() => load(true)); }); // Änderungen per Fn-Taste übernehmen
+
+function render() {
+  $('#offline').hidden = S.online || S.busy && !S.dev; $('#status').className = 'status' + (S.online ? ' on' : ''); $('#status span').textContent = S.online ? 'Air96 verbunden' : 'Nicht verbunden';
+  if (!S.dev || !S.online) return;
+  document.querySelectorAll('#profile button').forEach(b => pressed(b, +b.dataset.p === S.profile));
+  document.querySelectorAll('#tabs button').forEach(b => pressed(b, b.dataset.t === S.tab));
+  const other = S.dev.light.active !== S.profile ? `Der Schalter an der Tastatur steht auf ${S.dev.light.active ? 'Windows' : 'Mac'}. Du bearbeitest das andere Profil. ` : '';
+  $('#hint').textContent = other + (S.tab === 'keys' ? (S.layer === 'fn' ? 'Leere Tasten verhalten sich mit gedrückter Fn-Taste wie ohne.' : S.sel === null ? 'Taste anklicken und neue Belegung wählen.' : 'Ein Punkt markiert Tasten, die vom Werkszustand abweichen.') : S.tab === 'light' && light().custom ? 'Tasten anklicken oder überstreichen, um sie einzufärben.' : S.tab === 'light' ? 'Änderungen am Licht werden sofort in der Tastatur gespeichert.' : 'Änderungen an den Streifen werden sofort in der Tastatur gespeichert.');
+  renderBoard(); const f = document.activeElement?.dataset?.f; $('#panel').replaceChildren(...({ keys: keysPanel, light: lightPanel, side: sidePanel })[S.tab]()); if (f) document.querySelector(`[data-f="${f}"]`)?.focus();
+  const n = changedIn(0) + changedIn(1); $('#savebar').hidden = !n; $('#count').textContent = n === 1 ? '1 Taste geändert' : n + ' Tasten geändert'; $('#save').disabled = S.busy;
+}
+let painting = false; addEventListener('pointerup', () => { painting = false; });
+function renderBoard() {
+  const L = light(), custom = S.tab === 'light' && L.custom, caps = $('#caps');
+  const colors = custom ? S.dev.keyColors[L.group] : null;
+  caps.replaceChildren(...LAYOUT.map(k => {
+    const v = Keys.get(map(), k[5], S.layer) ?? null, i = k[5], text = S.tab === 'keys' ? (v === null ? '' : Keys.label(v, !S.profile, S.german)) : keyName(k);
+    const b = el('button', { className: 'cap' + (/^([A-Z0-9]|[^A-Za-z0-9]|F([1-9]|1[0-2])|Num[0-9] ?|Num ?\.)$/.test(k[0]) ? '' : ' dark') + (text.length > (k[3] > 40 ? 12 : 4) ? ' small' : ''), title: keyName(k) });
+    b.lang = 'de'; b.append(text);
+    b.style.cssText = `left:${(k[1] - 14) / 6.36}%;top:${(k[2] - 27) / 2}%;width:${k[3] / 6.36}%;height:${k[4] / 2}%`;
+    b.setAttribute('aria-label', `Taste ${keyName(k)}, Belegung ${text || 'wie ohne Fn'}`);
+    if (S.tab === 'keys') {
+      if (v !== Keys.get(FACTORY[S.profile], i, S.layer)) b.classList.add('mod');
+      if (v === 0) b.classList.add('none'); if (S.sel === i) b.classList.add('sel');
+      b.onclick = () => { S.sel = i; S.capture = false; render(); };
+    } else if (custom) {
+      const c = colors[k[6]]; if (c.some(Boolean)) { b.style.background = hex(c); b.style.color = c[0] * .3 + c[1] * .59 + c[2] * .11 > 120 ? '#111' : '#fff'; }
+      const paint = () => { S.dev.keyColors[L.group][k[6]] = rgb(S.paint); b.style.background = S.paint; queueLight({ keyColors: { group: L.group, colors: { [k[6]]: rgb(S.paint) } } }); };
+      b.onpointerdown = e => { b.releasePointerCapture?.(e.pointerId); painting = true; paint(); }; b.onpointerenter = () => painting && paint();
+      b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') paint(); };
+    } else b.tabIndex = -1;
+    return b;
+  }));
+  const s = L.side, c = SIDE_COLORS[s.color]?.[1] || '#fff', rain = 'linear-gradient(red,#ff0,#0f0,#0ff,#00f,#f0f,red)';
+  for (const e of [$('#stripL'), $('#stripR')]) {
+    e.style.cssText = s.effect === 0 || s.brightness === 0 ? '' : { 1: `background:${rain} 0 0/100% 200%;animation:flow 3s linear infinite`, 2: 'background:red;animation:hue 6s linear infinite', 3: `background:${c}`, 4: `background:${c};animation:breathe 2.6s ease-in-out infinite`, 5: `background:linear-gradient(transparent,${c},transparent) 0 0/100% 200%;animation:flow 2s linear infinite` }[s.effect] || '';
+  }
+}
+
+// ---------- Tasten ----------
+function assign(v) { try { S.maps[S.profile] = Keys.set(map(), S.sel, S.layer, v); } catch (e) { toast(e.message, true); } S.capture = false; render(); }
+function keysPanel() {
+  const layer = el('div', { className: 'seg', role: 'group', ariaLabel: 'Ebene' }, ...[['base', 'Normal'], ['fn', 'Mit Fn']].map(([id, n]) => { const b = el('button', { textContent: n, onclick: () => { S.layer = id; render(); } }); b.dataset.f = 'layer' + id; pressed(b, S.layer === id); return b; }));
+  const lang = el('button', { className: 'quiet', textContent: S.german ? 'Beschriftung: Deutsch' : 'Beschriftung: US', title: 'Muss zur Tastatursprache in macOS oder Windows passen', onclick: () => { S.german = !S.german; try { localStorage.setItem('german', S.german ? '1' : '0'); } catch { } render(); } }); lang.dataset.f = 'lang';
+  const reset = el('button', { className: 'quiet', textContent: 'Alle auf Werk', onclick: () => { S.maps[S.profile] = FACTORY[S.profile].slice(); render(); } });
+  if (S.sel === null) return [el('div', { className: 'row' }, el('h2', { textContent: 'Belegung' }), layer, el('div', { className: 'grow' }), lang, reset)];
+  const k = LAYOUT.find(k => k[5] === S.sel), v = Keys.get(map(), S.sel, S.layer), fac = Keys.get(FACTORY[S.profile], S.sel, S.layer), mac = !S.profile;
+  const head = el('div', { className: 'row' }, el('h2', { textContent: 'Taste ' + keyName(k) }), el('span', { className: 'now', textContent: v === null ? 'Keine eigene Fn-Belegung' : '→ ' + Keys.label(v, mac, S.german) }), layer, el('div', { className: 'grow' }),
+    el('button', { textContent: S.capture ? 'Jetzt Taste drücken …' : 'Taste drücken', onclick: () => { S.capture = !S.capture; render(); } }),
+    el('button', { textContent: 'Belegung löschen', title: S.layer === 'fn' ? 'Die Taste tut mit gedrückter Fn-Taste nichts mehr' : 'Die Taste tut nichts mehr', disabled: v === 0, onclick: () => assign(0) }),
+    el('button', { textContent: 'Auf Werk', disabled: v === fac, onclick: () => assign(fac) }));
+  const groups = Keys.groups(mac, S.german), g = groups.find(x => x.id === S.group);
+  const tabs = el('div', { className: 'tabs' }, ...groups.map(x => { const b = el('button', { textContent: x.name, onclick: () => { S.group = x.id; S.mods = 0; render(); } }); b.dataset.f = 'g' + x.id; pressed(b, x.id === S.group); return b; }));
+  const items = list => el('div', { className: 'items' }, ...list.map(([n, code]) => { const b = el('button', { textContent: n, onclick: () => assign(code) }); pressed(b, code === v); return b; }));
+  const out = [head, tabs];
+  if (g.combo) {
+    out.push(items(g.items));
+    const names = mac ? ['⌃ Ctrl', '⇧ Shift', '⌥ Option', '⌘ Cmd'] : ['Strg', 'Shift', 'Alt', 'Win'];
+    const sel = el('select', { ariaLabel: 'Taste für das Kürzel' }, el('option', { textContent: 'Taste wählen', value: '' }), ...groups.filter(x => ['zeichen', 'steuer', 'f', 'num'].includes(x.id)).flatMap(x => x.items).filter(([, c]) => c < 0xe0).map(([n, c]) => el('option', { textContent: n, value: c })));
+    sel.onchange = () => { if (sel.value) assign(((S.mods << 8) | +sel.value) >>> 0); };
+    out.push(el('div', { className: 'row' }, el('span', { textContent: 'Eigenes Kürzel:' }), el('div', { className: 'items' }, ...names.map((n, i) => { const b = el('button', { textContent: n, onclick: () => { S.mods ^= 1 << i; render(); } }); b.dataset.f = 'm' + i; pressed(b, S.mods >> i & 1); return b; })), sel));
+  } else out.push(items(g.items));
+  out.push(el('div', { className: 'row' }, el('div', { className: 'grow' }), lang, reset));
+  return out;
+}
+let heldMod = null;
+addEventListener('keydown', e => {
+  if (!S.capture) return; e.preventDefault(); e.stopPropagation();
+  if (Keys.MODCODES[e.code]) { heldMod = e.code; return; }
+  const c = Keys.CODES[e.code]; if (!c) return toast('Diese Taste lässt sich nicht übernehmen. Bitte aus der Liste wählen.', true);
+  heldMod = null; assign((((e.ctrlKey | e.shiftKey << 1 | e.altKey << 2 | e.metaKey << 3) << 8) | c) >>> 0);
+}, true);
+addEventListener('keyup', e => { if (S.capture && heldMod === e.code) { heldMod = null; e.preventDefault(); assign((0x06000000 | Keys.MODCODES[e.code]) >>> 0); } }, true);
+
+// ---------- Licht (schreibt gesammelt, um den Speicher der Tastatur zu schonen) ----------
+let pend = null, pendP = 0, timer;
+function queueLight(s) {
+  if (pend && pendP !== S.profile) flushLight();
+  const o = pend || {}; pendP = S.profile;
+  for (const [k, v] of Object.entries(s)) o[k] = k === 'keyColors' && o[k]?.group === v.group ? { group: v.group, colors: { ...o[k].colors, ...v.colors } } : (k === 'side' || k === 'params' && o[k]?.effect === v.effect) ? { ...o[k], ...v } : v;
+  pend = o; clearTimeout(timer); timer = setTimeout(flushLight, 450);
+}
+async function flushLight() {
+  clearTimeout(timer); if (!pend) return;
+  const s = pend, p = pendP; pend = null;
+  try { const r = await api.light(p, s); if (!pend) { S.dev.light = r; } }
+  catch (e) { toast(e.message, true); try { S.dev = await api.read(); } catch { } render(); }
+}
+function slider(name, value, max, off, fmt, set) {
+  const out = el('span', { className: 'mute', textContent: off ? '–' : fmt(value) }), r = el('input', { type: 'range', min: 0, max, step: 1, disabled: off, ariaLabel: name }); r.value = value; r.dataset.f = name;
+  r.oninput = () => { out.textContent = fmt(+r.value); set(+r.value); };
+  return el('div', { className: 'field' + (off ? ' off' : '') }, el('span', { textContent: name }), r, out);
+}
+const pct = max => v => v ? Math.round(v / max * 100) + ' %' : 'Aus';
+function choice(list, cur, set) { return el('div', { className: 'items' }, ...list.map(([n, id]) => { const b = el('button', { textContent: n, onclick: () => set(id) }); b.dataset.f = 'e' + id; pressed(b, id === cur); return b; })); }
+function lightPanel() {
+  const L = light(), e = EFFECTS.find(x => !L.custom && x[1] === L.effect), P = L.effects[L.effect];
+  const list = EFFECTS.map(x => [x[0], x[1]]).concat([['Eigene Farben je Taste', 'custom']]); if (!L.custom && !e) list.push(['Effekt ' + L.effect, L.effect]);
+  const left = el('div', {}, el('h2', { textContent: 'Effekt' }), el('div', { className: 'row' }), choice(list, L.custom ? 'custom' : L.effect, id => {
+    if (id === 'custom') { L.custom = true; L.effect = 0; queueLight({ custom: true, effect: 0, group: L.group }); } else { L.custom = false; L.effect = id; queueLight({ custom: false, effect: id }); } render(); }));
+  const right = el('div', {});
+  if (L.custom) {
+    right.append(el('h2', { textContent: 'Farben' }));
+    const pick = el('input', { type: 'color', value: S.paint, ariaLabel: 'Malfarbe' }); pick.onchange = () => { S.paint = pick.value; render(); };
+    const all = c => { const colors = {}; for (const k of LAYOUT) { colors[k[6]] = c; S.dev.keyColors[L.group][k[6]] = c; } queueLight({ keyColors: { group: L.group, colors } }); render(); };
+    right.append(el('div', { className: 'row' }, el('div', { className: 'sw' }, ...['#ffffff', '#ff0000', '#ff7a00', '#ffe000', '#00ff00', '#00ffff', '#0000ff', '#ff00ff', '#000000'].map(c => { const b = el('button', { title: c === '#000000' ? 'Licht aus' : c, onclick: () => { S.paint = c; render(); } }); b.style.background = c; pressed(b, S.paint === c); return b; }), pick)));
+    right.append(el('div', { className: 'row' }, el('button', { textContent: 'Alle Tasten färben', onclick: () => all(rgb(S.paint)) }), el('button', { textContent: 'Alle aus', onclick: () => all([0, 0, 0]) })));
+    right.append(el('div', { className: 'row' }, el('span', { textContent: 'Farbsatz' }), choice([0, 1, 2, 3, 4].map(i => [String(i + 1), i]), L.group, g => { L.group = g; queueLight({ group: g }); render(); })));
+  } else {
+    const off = !P, hw = L.effect, upd = o => { Object.assign(P, o); queueLight({ params: { effect: hw, ...o } }); };
+    right.append(el('h2', { textContent: 'Einstellung' }), slider('Helligkeit', P?.brightness ?? 0, 4, off, pct(4), v => upd({ brightness: v })), slider('Tempo', P?.speed ?? 0, 4, off || !e?.[2], v => v + 1 + ' / 5', v => upd({ speed: v })));
+    const pal = S.dev.palette[S.profile][hw], canColor = !off && (e ? e[4] : true) && pal;
+    const sw = el('div', { className: 'sw' });
+    if (canColor) {
+      pal.forEach((c, i) => { const b = el('button', { title: hex(c), onclick: () => { upd({ color: i }); render(); } }); b.style.background = hex(c); b.dataset.f = 'c' + i; pressed(b, P.color === i); sw.append(b); });
+      const r = el('button', { className: 'rain', title: 'Bunt', onclick: () => { upd({ color: 7 }); render(); } }); r.dataset.f = 'c7'; pressed(r, P.color === 7); sw.append(r);
+      if (P.color < 7) { const pick = el('input', { type: 'color', value: hex(pal[P.color]), ariaLabel: 'Gewählte Farbe ändern', title: 'Gewählte Farbe ändern' }); pick.onchange = () => { pal[P.color] = rgb(pick.value); queueLight({ paletteColor: { effect: hw, slot: P.color, rgb: rgb(pick.value) } }); render(); }; sw.append(pick); }
+    } else sw.append(el('span', { className: 'mute', textContent: off ? '–' : 'Dieser Effekt ist immer bunt.' }));
+    const f = el('div', { className: 'field' }, el('span', { textContent: 'Farbe' }), sw); sw.style.gridColumn = '2 / -1'; right.append(f);
+  }
+  return [el('div', { className: 'grid' }, left, right)];
+}
+function sidePanel() {
+  const s = light().side, upd = o => { Object.assign(s, o); queueLight({ side: o }); }, set = o => { upd(o); render(); }, off = s.effect === 0;
+  const left = el('div', {}, el('h2', { textContent: 'Effekt' }), el('div', { className: 'row' }), choice(SIDE_EFFECTS, s.effect, id => set({ effect: id })));
+  const sw = el('div', { className: 'sw' }, ...SIDE_COLORS.map(([n, c], i) => { const b = el('button', { title: n, ariaLabel: n, onclick: () => set({ color: i }) }); b.style.background = c; b.dataset.f = 'c' + i; pressed(b, s.color === i); return b; })); sw.style.gridColumn = '2 / -1';
+  const uses = [3, 4, 5].includes(s.effect);
+  const right = el('div', {}, el('h2', { textContent: 'Einstellung' }), slider('Helligkeit', s.brightness, 5, off, pct(5), v => { upd({ brightness: v }); renderBoard(); }), slider('Tempo', Math.min(4, s.speed), 4, off || s.effect === 3, v => v + 1 + ' / 5', v => upd({ speed: v })), el('div', { className: 'field' + (uses ? '' : ' off') }, el('span', { textContent: 'Farbe' }), sw));
+  return [el('div', { className: 'grid' }, left, right)];
+}
+
+// ---------- Kopfzeile ----------
+$('#profile').onclick = e => { if (e.target.dataset.p) { S.profile = +e.target.dataset.p; render(); } };
+$('#tabs').onclick = e => { if (e.target.dataset.t) { S.tab = e.target.dataset.t; S.capture = false; render(); } };
+$('#discard').onclick = () => { S.maps = S.dev.keymaps.map(m => m.slice()); render(); };
+$('#save').onclick = () => work(async () => {
+  for (const p of [0, 1]) if (changedIn(p)) {
+    if (!LAYOUT.some(k => Keys.get(S.maps[p], k[5], 'base') === 0x20000000)) throw new Error(`Im ${p ? 'Windows' : 'Mac'}-Profil gibt es keine Fn-Taste mehr. Bitte eine Taste mit Fn belegen.`);
+    await api.saveKeymap(p, S.maps[p]); S.dev.keymaps[p] = S.maps[p].slice();
+  }
+  toast('In der Tastatur gespeichert');
+});
+$('#export').onclick = () => work(async () => { await flushLight(); const f = await api.exportFile(); if (f) toast('Gesichert: ' + f); });
+$('#import').onclick = () => work(async () => { await flushLight(); const f = await api.importFile(); if (f) { S.maps = null; S.dev = null; S.online = false; await load(); toast('Eingespielt: ' + f); } });
+$('#backups').onclick = () => api.openBackups();
+$('#privacy').onclick = () => api.openPrivacy();
+$('#restart').onclick = () => api.restart();
+poll();

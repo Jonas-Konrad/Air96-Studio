@@ -1,0 +1,7 @@
+node_modules/
+fertig/
+*.zip
+*.log
+entwicklung/*.png
+.DS_Store
+.claude/

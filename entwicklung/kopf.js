@@ -1,0 +1,1 @@
+const L=require('../app/air96');const k=new L.Air96();k.run(async h=>{for(const n of L.BLOCKS){const c=L.CMD[n];h.req.sendFeatureReport([5,c.cmd|128,c.addr,0,0,0]);await new Promise(r=>setTimeout(r,40));console.log(n,c.addr.toString(16),Buffer.from(h.dat.getFeatureReport(6,1032)).subarray(0,8).toString('hex'))}});
