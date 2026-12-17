@@ -16,8 +16,8 @@ The app is in **English** by default and can be switched to German under Setting
 - With the German layout: a “Symbols” tab puts every character that needs Shift or AltGr (Mac: Option) on a single key, e.g. @ € { [ ] } \ ~ | ² ³ µ ! " § $ % & / ( ) = ? ` ° * ' ; : _ >
 - Backup and restore; an automatic backup is made before the first change after each start
 
-## Shift layer (patched firmware)
-With the firmware patch in `firmware/` (flashed with [sinowisp](https://github.com/carlossless/sinowealth-kb-tool)), the Keys tab gets a third layer "With Shift": every key can have its own assignment while Shift is held, per profile. Without the patch the layer stays disabled. How to flash, verify and go back to the original firmware: [firmware/LIESMICH.md](firmware/LIESMICH.md) (German). At your own risk; the NuPhy bootloader is never touched.
+## Shift, Alt and AltGr layers (firmware extension)
+Settings → "Install Shift, Alt and AltGr layers …" reads the keyboard's own firmware through the bootloader, checks that it is the known 1.07, adds a small patch and writes it back, verified by read-back. The Keys tab then has the layers "With Shift", "With Alt" and "With AltGr". Each key can have its own assignment per profile while that modifier is held, for example to type US characters on a PC set to German. "Restore original firmware …" undoes everything. Macro slots 8–31 are used for the layer tables. The bootloader is never written. At your own risk. Details (German): [firmware/LIESMICH.md](firmware/LIESMICH.md). Bootloader protocol after [sinowisp](https://github.com/carlossless/sinowealth-kb-tool) (MIT).
 
 ## Status
 - Vibe-coded with Claude and tested on one Air96 V1 (USB 05AC:024F, firmware 1.07) on an Apple silicon Mac.

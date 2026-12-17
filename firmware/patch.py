@@ -1,16 +1,24 @@
-# Shift-Ebene fuer NuPhy Air96 V1 (SH68F90 / BYK916, Firmware 1.07)
-# Haengt sich an 0x67D9 (LCALL 3B3D = Tastenauswertung) ein.
-# Tabelle: Code-Flash 0xE800 (Mac, Profil 0) / 0xEA00 (Windows, Profil 1), je 128 Eintraege x 4 Byte,
-#          gleiches Format wie die Belegung (Typ, -, Modifikatoren, Code), 0 = keine Shift-Belegung.
-#          (belegt die Makroplaetze 24-31)
-# RAM:     XDATA 0x0D80-0x0D8F Bitmap "Taste wurde mit Shift-Ebene gedrueckt", 0x0D90 PHYS (gehaltene Shift-Tasten),
-#          0x0D91/0x0D92 Kennung fuer Erst-Initialisierung.
+# Ebenen Shift, Alt und AltGr fuer NuPhy Air96 V1 (SH68F90 / BYK916, Firmware 1.07), Patch-Version 2
+# Haengt sich an 0x67D9 (LCALL 3B3D = Tastenauswertung) ein; Code ab 0xD180 (freier Flash bis 0xD3FF).
+# Tabellen im Code-Flash, je Profil 128 Eintraege x 4 Byte im Format der Belegung (Typ, -, Modifikatoren, Code),
+# 0 = keine eigene Belegung; Profil 0 (Mac) ab Seitenanfang, Profil 1 (Windows) +0x200:
+#   Shift  0xE800 (Makros 24-31)   gilt bei gehaltenem Shift links (E1) oder rechts (E5)
+#   Alt    0xE400 (Makros 16-23)   gilt bei gehaltenem Alt/Option links (E2)
+#   AltGr  0xE000 (Makros  8-15)   gilt bei gehaltenem Alt/Option rechts (E6)
+# Vorrang: Fn > AltGr > Alt > Shift. Hat die Ebene des staerksten gehaltenen Modifikators fuer die Taste
+# keinen Eintrag, verhaelt sich die Taste normal. Der Modifikator der Ebene wird fuer die Taste ausgeblendet,
+# ausser der Eintrag enthaelt ihn selbst.
+# RAM (XDATA): 0x0D80/0x0D90/0x0DA0 je 16 Byte Bitmap "Taste mit Shift/Alt/AltGr-Ebene gedrueckt",
+#   0x0DB0 PHYS (gehaltene Modifikatoren, Bits wie im HID-Report), 0x0DB3/0x0DB4 Zwischenspeicher,
+#   0x0DB5/0x0DB6 Kennung fuer Erst-Initialisierung.
 import struct
 
 HOOK = 0xD180
-SHMAP, PHYS, MAG1, MAG2 = 0x0D80, 0x0D90, 0x0D91, 0x0D92
+MAPS, PHYS, VOFF, VMASK, MAG1, MAG2 = 0x0D80, 0x0DB0, 0x0DB3, 0x0DB4, 0x0DB5, 0x0DB6
 PROCESS = 0x3B3D
-ACC_E7 = 0xE7
+ACC_E7, ACC_E6, ACC_E2 = 0xE7, 0xE6, 0xE2
+LAYERS = [('shift', 0xE8, 0x80), ('alt', 0xE4, 0x90), ('altgr', 0xE0, 0xA0)]   # Name, Tabellenseite, Bitmap
+VERSION = 2
 
 def assemble(org, prog):
     labels = {}
@@ -21,7 +29,7 @@ def assemble(org, prog):
              'cjne_a_imm': 3, 'mov_r_imm': 2, 'sjmp': 2, 'jb': 3, 'jnb': 3, 'orl_a_r': 1, 'anl_a_r': 1, 'cpl_a': 1,
              'ljmp': 3, 'lcall': 3, 'rr_a': 1, 'anl_a_imm': 2, 'add_a_imm': 2, 'mov_dir_a': 2, 'mov_dir_imm': 3, 'mov_dir_r': 2,
              'movc': 1, 'mul': 1, 'mov_a_dir': 2, 'add_a_r': 1, 'mov_a_imm': 2, 'inc_dptr': 1, 'djnz_r': 2, 'ret': 1, 'clr_a': 1,
-             'orl_a_dir': 2, 'anl_a_dir': 2, 'xrl_a_imm': 2, 'label': 0}
+             'orl_a_dir': 2, 'anl_a_dir': 2, 'xrl_a_imm': 2, 'setb_c': 1, 'clr_c': 1, 'rl_a': 1, 'label': 0}
     pc = org
     for ins in prog:
         if ins[0] == 'label': labels[ins[1]] = pc
@@ -48,7 +56,7 @@ def assemble(org, prog):
             'add_a_imm': lambda: [0x24, a[0]], 'mov_dir_a': lambda: [0xF5, a[0]], 'mov_dir_imm': lambda: [0x75, a[0], a[1]],
             'mov_dir_r': lambda: [0x88 | a[1], a[0]], 'movc': lambda: [0x93], 'mul': lambda: [0xA4], 'mov_a_dir': lambda: [0xE5, a[0]],
             'add_a_r': lambda: [0x28 | a[0]], 'mov_a_imm': lambda: [0x74, a[0]], 'inc_dptr': lambda: [0xA3], 'djnz_r': lambda: [0xD8 | a[0], rel(a[1], nxt)],
-            'ret': lambda: [0x22], 'clr_a': lambda: [0xE4], 'orl_a_dir': lambda: [0x45, a[0]], 'anl_a_dir': lambda: [0x55, a[0]], 'xrl_a_imm': lambda: [0x64, a[0]],
+            'ret': lambda: [0x22], 'clr_a': lambda: [0xE4], 'orl_a_dir': lambda: [0x45, a[0]], 'anl_a_dir': lambda: [0x55, a[0]], 'xrl_a_imm': lambda: [0x64, a[0]], 'setb_c': lambda: [0xD3], 'clr_c': lambda: [0xC3], 'rl_a': lambda: [0x23],
         }[op]()
         assert len(b) == n, op
         out += bytes(b); pc = nxt
@@ -61,58 +69,74 @@ P = [
  ('label', 'HOOK'),
  # --- Erst-Initialisierung des eigenen RAM-Bereichs
  ('mov_dptr', MAG1), ('movx_a_dptr',), ('xrl_a_imm', 0x5A), ('jnz', 'INIT'),
- ('mov_dptr', MAG2), ('movx_a_dptr',), ('xrl_a_imm', 0xC3), ('jz', 'START'),
+ ('mov_dptr', MAG2), ('movx_a_dptr',), ('xrl_a_imm', 0xC4), ('jz', 'START'),
  ('label', 'INIT'),
- ('mov_dptr', SHMAP), ('mov_r_imm', 5, 17), ('clr_a',),
+ ('mov_dptr', MAPS), ('mov_r_imm', 5, 49), ('clr_a',),
  ('label', 'ILOOP'), ('movx_dptr_a',), ('inc_dptr',), ('djnz_r', 5, 'ILOOP'),
- ('mov_dptr', MAG1), ('mov_a_imm', 0x5A), ('movx_dptr_a',), ('inc_dptr',), ('mov_a_imm', 0xC3), ('movx_dptr_a',),
+ ('mov_dptr', MAG1), ('mov_a_imm', 0x5A), ('movx_dptr_a',), ('inc_dptr',), ('mov_a_imm', 0xC4), ('movx_dptr_a',),
  ('label', 'START'),
- # --- 1) Gehaltene Shift-Tasten mitfuehren (Typ 00 oder 06, Code E1/E5, ohne Zusatz-Modifikatoren)
+ # --- 1) Gehaltene Modifikatoren mitfuehren (Typ 00 oder 06, Code E1/E5/E2/E6, ohne Zusatz-Modifikatoren)
  ('mov_dptr', 0x0AC9), ('movx_a_dptr',), ('jz', 'TOK'), ('cjne_a_imm', 0x06, 'SL'),
  ('label', 'TOK'),
  ('mov_dptr', 0x0AC7), ('movx_a_dptr',), ('jnz', 'SL'),
  ('mov_dptr', 0x0AC6), ('movx_a_dptr',),
- ('cjne_a_imm', 0xE1, 'CE5'), ('mov_r_imm', 6, 0x02), ('sjmp', 'UPD'),
- ('label', 'CE5'), ('cjne_a_imm', 0xE5, 'SL'), ('mov_r_imm', 6, 0x20),
+ ('cjne_a_imm', 0xE1, 'C5'), ('mov_r_imm', 6, 0x02), ('sjmp', 'UPD'),
+ ('label', 'C5'), ('cjne_a_imm', 0xE5, 'C2'), ('mov_r_imm', 6, 0x20), ('sjmp', 'UPD'),
+ ('label', 'C2'), ('cjne_a_imm', 0xE2, 'C6'), ('mov_r_imm', 6, 0x04), ('sjmp', 'UPD'),
+ ('label', 'C6'), ('cjne_a_imm', 0xE6, 'SL'), ('mov_r_imm', 6, 0x40),
  ('label', 'UPD'),
  ('mov_dptr', PHYS), ('movx_a_dptr',), ('jb', BIT_REL, 'UREL'), ('orl_a_r', 6), ('sjmp', 'USTO'),
  ('label', 'UREL'), ('mov_r_a', 5), ('mov_a_r', 6), ('cpl_a',), ('anl_a_r', 5),
- ('label', 'USTO'), ('movx_dptr_a',), ('ljmp', PROCESS),
- # --- 2) Shift-Ebene
+ ('label', 'USTO'), ('movx_dptr_a',), ('label', 'D0'), ('ljmp', PROCESS),
+ # --- 2) Ebenen
  ('label', 'SL'),
- ('mov_dptr', 0x0337), ('movx_a_dptr',), ('mov_r_a', 3), ('jb', ACC_E7, 'DONE'),
- ('rr_a',), ('rr_a',), ('rr_a',), ('anl_a_imm', 0x1F), ('add_a_imm', SHMAP & 0xFF), ('mov_r_a', 2),
+ ('mov_dptr', 0x0337), ('movx_a_dptr',), ('mov_r_a', 3), ('jb', ACC_E7, 'D0'),
+ ('rr_a',), ('rr_a',), ('rr_a',), ('anl_a_imm', 0x1F), ('mov_r_a', 2),                       # R2 = k/8
  ('mov_a_r', 3), ('anl_a_imm', 0x07), ('mov_dptr', 0x01F7), ('movc',), ('cpl_a',), ('mov_r_a', 4),   # R4 = Bitmaske
  ('jb', BIT_REL, 'REL'),
- # Druecken
- ('jnb', BIT_NOFN, 'CLRB'),                     # Fn gehalten -> normale Fn-Logik
- ('mov_dptr', PHYS), ('movx_a_dptr',), ('jz', 'CLRB'),
- ('mov_dptr', 0x0AE8), ('movx_a_dptr',), ('mov_r_a', 5), ('cjne_a_imm', 0x02, 'P1'), ('label', 'P1'), ('jnc', 'CLRB'),
+ # Druecken: alte Markierungen der Taste loeschen
+ ('mov_r_imm', 0, 0x80), ('lcall', 'TCLR'), ('mov_r_imm', 0, 0x90), ('lcall', 'TCLR'), ('mov_r_imm', 0, 0xA0), ('lcall', 'TCLR'),
+ ('jnb', BIT_NOFN, 'DONE'),                     # Fn gehalten -> normale Fn-Logik
+ ('mov_dptr', PHYS), ('movx_a_dptr',), ('mov_r_a', 1), ('jz', 'DONE'),
+ ('jnb', ACC_E6, 'NOTG'), ('mov_r_imm', 7, 0xE0), ('mov_r_imm', 0, 0xA0), ('mov_r_imm', 6, 0x40), ('sjmp', 'GOTL'),
+ ('label', 'NOTG'), ('jnb', ACC_E2, 'NOTA'), ('mov_r_imm', 7, 0xE4), ('mov_r_imm', 0, 0x90), ('mov_r_imm', 6, 0x04), ('sjmp', 'GOTL'),
+ ('label', 'NOTA'), ('anl_a_imm', 0x22), ('jz', 'DONE'), ('mov_r_a', 6), ('mov_r_imm', 7, 0xE8), ('mov_r_imm', 0, 0x80),
+ ('label', 'GOTL'),
+ ('mov_dptr', VOFF), ('mov_a_r', 0), ('movx_dptr_a',), ('inc_dptr',), ('mov_a_r', 6), ('movx_dptr_a',),
+ ('lcall', 'PROF'), ('jnc', 'DONE'),
  ('lcall', 'LOAD'),
- ('mov_a_r', 0), ('orl_a_r', 1), ('orl_a_r', 6), ('orl_a_r', 7), ('jz', 'CLRB'),
- ('mov_dir_r', DPL, 2), ('mov_dir_imm', DPH, SHMAP >> 8), ('movx_a_dptr',), ('orl_a_r', 4), ('movx_dptr_a',),
+ ('mov_a_r', 0), ('orl_a_r', 1), ('orl_a_r', 6), ('orl_a_r', 7), ('jz', 'DONE'),
+ ('mov_dptr', VOFF), ('movx_a_dptr',), ('add_a_r', 2), ('mov_dir_a', DPL), ('mov_dir_imm', DPH, MAPS >> 8), ('movx_a_dptr',), ('orl_a_r', 4), ('movx_dptr_a',),
  ('lcall', 'STORE'),
- ('mov_a_r', 6), ('cpl_a',), ('mov_r_a', 5), ('mov_dptr', PHYS), ('movx_a_dptr',), ('anl_a_r', 5), ('cpl_a',), ('mov_r_a', 5),
+ ('mov_a_r', 6), ('cpl_a',), ('mov_r_a', 5), ('mov_dptr', VMASK), ('movx_a_dptr',), ('anl_a_r', 5), ('cpl_a',), ('mov_r_a', 5),
  ('mov_dptr', 0x0575), ('movx_a_dptr',), ('anl_a_r', 5), ('movx_dptr_a',),
- ('ljmp', PROCESS),
- ('label', 'CLRB'),
- ('mov_dir_r', DPL, 2), ('mov_dir_imm', DPH, SHMAP >> 8), ('mov_a_r', 4), ('cpl_a',), ('mov_r_a', 5), ('movx_a_dptr',), ('anl_a_r', 5), ('movx_dptr_a',),
  ('label', 'DONE'), ('ljmp', PROCESS),
- # Loslassen
+ # Loslassen: Ebene suchen, in der die Taste gedrueckt wurde
  ('label', 'REL'),
- ('mov_dir_r', DPL, 2), ('mov_dir_imm', DPH, SHMAP >> 8), ('movx_a_dptr',), ('mov_r_a', 5), ('anl_a_r', 4), ('jz', 'DONE'),
- ('mov_a_r', 4), ('cpl_a',), ('anl_a_r', 5), ('movx_dptr_a',),
- ('mov_dptr', 0x0AE8), ('movx_a_dptr',), ('mov_r_a', 5), ('cjne_a_imm', 0x02, 'R1'), ('label', 'R1'), ('jnc', 'DONE'),
+ ('mov_r_imm', 0, 0x80), ('mov_r_imm', 7, 0xE8), ('lcall', 'TCLR'), ('jc', 'RHIT'),
+ ('mov_r_imm', 0, 0x90), ('mov_r_imm', 7, 0xE4), ('lcall', 'TCLR'), ('jc', 'RHIT'),
+ ('mov_r_imm', 0, 0xA0), ('mov_r_imm', 7, 0xE0), ('lcall', 'TCLR'), ('jnc', 'DONE'),
+ ('label', 'RHIT'),
+ ('lcall', 'PROF'), ('jnc', 'DONE'),
  ('lcall', 'LOAD'), ('lcall', 'STORE'),
  ('lcall', PROCESS),
- ('mov_dptr', SHMAP), ('mov_r_imm', 5, 16),
+ ('mov_dptr', MAPS), ('mov_r_imm', 5, 48),
  ('label', 'RLOOP'), ('movx_a_dptr',), ('jnz', 'RRET'), ('inc_dptr',), ('djnz_r', 5, 'RLOOP'),
  ('mov_dptr', PHYS), ('movx_a_dptr',), ('mov_dir_a', B), ('mov_dptr', 0x0575), ('movx_a_dptr',), ('orl_a_dir', B), ('movx_dptr_a',),
  ('label', 'RRET'), ('ret',),
  # Unterprogramme
- ('label', 'LOAD'),                               # DPTR = E800 + R5*0x200 + R3*4 ; R0..R7 <- Eintrag
+ ('label', 'TCLR'),                               # Bit der Taste in Bitmap R0 loeschen; C=1, wenn es gesetzt war
+ ('mov_a_r', 0), ('add_a_r', 2), ('mov_dir_a', DPL), ('mov_dir_imm', DPH, MAPS >> 8),
+ ('movx_a_dptr',), ('mov_r_a', 5), ('anl_a_r', 4), ('jz', 'TC0'),
+ ('mov_a_r', 4), ('cpl_a',), ('anl_a_r', 5), ('movx_dptr_a',), ('setb_c',), ('ret',),
+ ('label', 'TC0'), ('clr_c',), ('ret',),
+ ('label', 'PROF'),                               # R5 = Tabellenseite R7 + 2*Profil; C=1 wenn Profil gueltig (0/1)
+ ('mov_dptr', 0x0AE8), ('movx_a_dptr',), ('cjne_a_imm', 0x02, 'PF1'), ('label', 'PF1'), ('jnc', 'PF0'),
+ ('rl_a',), ('add_a_r', 7), ('mov_r_a', 5), ('setb_c',), ('ret',),
+ ('label', 'PF0'), ('clr_c',), ('ret',),
+ ('label', 'LOAD'),                               # DPTR = R5:00 + R3*4 ; R0,R1,R6,R7 <- Eintrag
  ('mov_a_r', 3), ('mov_dir_imm', B, 4), ('mul',), ('mov_dir_a', DPL),
- ('mov_a_dir', B), ('add_a_imm', 0xE8), ('add_a_r', 5), ('add_a_r', 5), ('mov_dir_a', DPH),
+ ('mov_a_dir', B), ('add_a_r', 5), ('mov_dir_a', DPH),
  ('clr_a',), ('movc',), ('mov_r_a', 0),
  ('mov_a_imm', 1), ('movc',), ('mov_r_a', 1),
  ('mov_a_imm', 2), ('movc',), ('mov_r_a', 6),
@@ -123,16 +147,18 @@ P = [
 ]
 
 CODE, LABELS = assemble(HOOK, P)
+FREE_END = 0xD400
+TABLES = [(p << 8, 0x400) for _, p, _ in LAYERS]
 
 def build(raw):
-    """raw = 64-KB-Abbild im echten Flash-Layout. Liefert gepatchtes Abbild."""
+    """raw = Firmware 1.07 im ISP-Layout (Original). Liefert gepatchtes Abbild mit leeren Tabellen."""
     img = bytearray(raw)
     assert img[0x67D9:0x67DC] == bytes([0x12, 0x3B, 0x3D]), 'Einhaengepunkt passt nicht'
     end = HOOK + len(CODE)
-    assert end <= 0xD400 and all(b == 0 for b in img[HOOK:end]), 'Platz fuer Patch nicht frei'
+    assert end <= FREE_END and all(b == 0 for b in img[HOOK:FREE_END]), 'Platz fuer Patch nicht frei'
     img[HOOK:end] = CODE
     img[0x67D9:0x67DC] = bytes([0x12, HOOK >> 8, HOOK & 0xFF])
-    img[0xE800:0xEC00] = bytes(0x400)                 # Shift-Tabellen leer (Makros 24-31 entfallen)
+    for a, n in TABLES: img[a:a + n] = bytes(n)       # Makros 8-31 entfallen
     return bytes(img)
 
 def read_hex(path, size=0xF000):

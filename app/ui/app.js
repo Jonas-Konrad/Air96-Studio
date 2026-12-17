@@ -19,13 +19,16 @@ const keyName = k => T(k[5] === 112 ? 'Num Enter' : k[5] === 11 ? (S.profile ? '
 const hex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''), rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const map = () => S.maps[S.profile], orig = () => S.dev.keymaps[S.profile];
 const light = () => S.dev.light.profiles[S.profile];
-const shiftOn = () => !!(S.dev && S.dev.shift && S.shifts);
-// Wert einer Taste in einer Ebene; Shift-Ebene: 0 = keine eigene Belegung (Taste schreibt mit Shift wie gewohnt)
-const getV = (p, i, layer, dev) => layer === 'shift' ? (shiftOn() ? (dev ? S.dev.shift : S.shifts)[p][i] ?? 0 : null) : Keys.get(dev ? S.dev.keymaps[p] : S.maps[p], i, layer);
-const factoryV = (i, layer) => layer === 'shift' ? 0 : Keys.get(FACTORY[S.profile], i, layer);
+const EXTRA = ['shift', 'alt', 'altgr'], isX = l => EXTRA.includes(l), clone = o => o && Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.map(m => m.slice())]));
+const has = l => !!(S.dev && S.dev.layers && S.dev.layers[l] && S.lay && S.lay[l]);
+// Wert einer Taste in einer Ebene; Zusatzebenen: 0 = keine eigene Belegung (Taste verhält sich wie gewohnt)
+const getV = (p, i, layer, dev) => isX(layer) ? (has(layer) ? (dev ? S.dev.layers : S.lay)[layer][p][i] ?? 0 : null) : Keys.get(dev ? S.dev.keymaps[p] : S.maps[p], i, layer);
+const factoryV = (i, layer) => isX(layer) ? 0 : Keys.get(FACTORY[S.profile], i, layer);
 const changedIn = p => S.maps ? LAYOUT.filter(k => differs(p, k[5])).length : 0;
-const differs = (p, i) => ['base', 'fn', ...(shiftOn() ? ['shift'] : [])].some(l => getV(p, i, l) !== getV(p, i, l, true));
-const shiftChanged = () => shiftOn() && [0, 1].some(p => S.shifts[p].some((v, i) => v !== S.dev.shift[p][i]));
+const differs = (p, i) => ['base', 'fn', ...EXTRA.filter(has)].some(l => getV(p, i, l) !== getV(p, i, l, true));
+const layersChanged = () => EXTRA.filter(l => has(l) && [0, 1].some(p => S.lay[l][p].some((v, i) => v !== S.dev.layers[l][p][i])));
+// Name des Modifikators je Ebene (Mac: Option)
+const modName = l => ({ shift: 'Shift', alt: S.profile ? 'Alt' : 'Option', altgr: S.profile ? 'AltGr' : T('Option rechts') })[l];
 window.hasUnsaved = () => !!(S.online && (changedIn(0) || changedIn(1)));
 
 let toastT;
@@ -34,8 +37,8 @@ async function work(fn) { if (S.busy) return; S.busy = true; document.body.style
 
 async function load(keepProfile) {
   const d = await api.read(); const pending = window.hasUnsaved();
-  S.dev = d; if (!pending) { S.maps = d.keymaps.map(m => m.slice()); S.shifts = d.shift ? d.shift.map(m => m.slice()) : null; }
-  if (!d.shift && S.layer === 'shift') S.layer = 'base';
+  S.dev = d; if (!pending) { S.maps = d.keymaps.map(m => m.slice()); S.lay = clone(d.layers); }
+  if (isX(S.layer) && !(d.layers || {})[S.layer]) S.layer = 'base';
   if (!keepProfile) S.profile = d.light.active;
   S.online = true;
 }
@@ -49,14 +52,18 @@ async function poll() {
         S.denied = true; S.err = e.message;
       } finally { S.busy = false; render(); }
     }
-    else if (!i.found) { const change = S.online || S.denied || S.other !== i.other; S.online = false; S.denied = false; S.other = i.other; if (change) render();
+    else if (!i.found) { const change = S.online || S.denied || S.other !== i.other || S.boot !== !!i.bootloader; S.online = false; S.denied = false; S.other = i.other; S.boot = !!i.bootloader; if (change) render();
     } else if (i.found) $('#status').title = 'Firmware ' + (i.firmware >> 8) + '.' + (i.firmware & 255).toString(16).padStart(2, '0');
   } catch (e) { toast(e.message, true); }
   setTimeout(poll, 2000);
 }
 window.addEventListener('focus', () => { if (S.online && !S.busy && !window.hasUnsaved()) work(() => load(true)); }); // Änderungen per Fn-Taste übernehmen
 
+const STEPS = { enter: 'Bootloader wird gestartet …', read: 'Firmware wird gelesen und geprüft …', write: 'Firmware wird geschrieben …', verify: 'Geschriebene Firmware wird geprüft …', reboot: 'Tastatur startet neu …' };
 function renderOffline() {
+  $('#recover').hidden = !(S.boot && !S.flash);
+  if (S.flash) { $('#access').hidden = true; $('#offtitle').textContent = T('Firmware wird geändert. Kabel nicht ziehen.'); $('#offtext').textContent = T(STEPS[S.flash.step] || 'Bitte warten …') + (S.flash.n > 1 ? ` ${Math.round(S.flash.i / S.flash.n * 100)} %` : ''); return; }
+  if (S.boot) { $('#access').hidden = true; $('#offtitle').textContent = T('Die Air96 ist im Bootloader-Modus'); $('#offtext').textContent = T('Die Firmware ist nicht aktiv, z. B. nach einem abgebrochenen Schreibvorgang. „Firmware zurückschreiben“ prüft die Tastatur und schreibt die letzte gesicherte Firmware zurück.'); return; }
   const mac = S.denied && api.platform === 'darwin' && S.err.startsWith('[ZUGRIFF]'); $('#access').hidden = !mac;
   $('#offtitle').textContent = mac ? T('macOS blockiert den Zugriff auf die Air96') : S.denied ? T('Die Air96 antwortet nicht') : T('Air96 per USB-Kabel anschließen');
   $('#offtext').textContent = mac ? T('Die Tastatur ist angeschlossen. Schalte unter Datenschutz & Sicherheit → Eingabeüberwachung „Air96 Studio“ ein und starte die App danach neu. Ist der Eintrag schon eingeschaltet, entferne ihn mit „–“ und füge die App mit „+“ neu hinzu. Das Programm zeichnet keine Tastendrücke auf.')
@@ -65,12 +72,12 @@ function renderOffline() {
 }
 function render() {
   renderOffline();
-  $('#offline').hidden = S.online || S.busy && !S.dev; $('#status').className = 'status' + (S.online ? ' on' : ''); $('#status span').textContent = S.online ? T('Air96 verbunden') : T('Nicht verbunden');
+  $('#offline').hidden = !S.flash && (S.online || S.busy && !S.dev); $('#status').className = 'status' + (S.online ? ' on' : ''); $('#status span').textContent = S.online ? T('Air96 verbunden') : T('Nicht verbunden');
   if (!S.dev || !S.online) return;
   document.querySelectorAll('#profile button').forEach(b => pressed(b, +b.dataset.p === S.profile));
   document.querySelectorAll('#tabs button').forEach(b => pressed(b, b.dataset.t === S.tab));
   const other = S.dev.light.active !== S.profile ? T('Der Schalter an der Tastatur steht auf {0}. Du bearbeitest das andere Profil.', S.dev.light.active ? 'Windows' : 'Mac') + ' ' : '';
-  $('#hint').textContent = other + T(S.tab === 'keys' ? (S.layer === 'shift' ? 'Leere Tasten schreiben mit Shift wie gewohnt. Eine Belegung der Shift-Ebene kommt ohne Shift an, außer sie enthält selbst Shift.' : S.layer === 'fn' ? 'Leere Tasten verhalten sich mit gedrückter Fn-Taste wie ohne.' : S.sel === null ? 'Taste anklicken und neue Belegung wählen.' : 'Ein Punkt markiert Tasten, die vom Werkszustand abweichen.') : S.tab === 'light' && light().custom ? 'Tasten anklicken oder überstreichen, um sie einzufärben.' : S.tab === 'light' ? 'Änderungen am Licht werden sofort in der Tastatur gespeichert.' : 'Änderungen an den Streifen werden sofort in der Tastatur gespeichert.');
+  $('#hint').textContent = other + (S.tab === 'keys' && isX(S.layer) ? T('Leere Tasten verhalten sich mit gedrückter {0}-Taste wie gewohnt. Eine Belegung dieser Ebene kommt ohne {0} an, außer sie enthält {0} selbst.', modName(S.layer)) : '') + T(S.tab === 'keys' ? (isX(S.layer) ? '' : S.layer === 'fn' ? 'Leere Tasten verhalten sich mit gedrückter Fn-Taste wie ohne.' : S.sel === null ? 'Taste anklicken und neue Belegung wählen.' : 'Ein Punkt markiert Tasten, die vom Werkszustand abweichen.') : S.tab === 'light' && light().custom ? 'Tasten anklicken oder überstreichen, um sie einzufärben.' : S.tab === 'light' ? 'Änderungen am Licht werden sofort in der Tastatur gespeichert.' : 'Änderungen an den Streifen werden sofort in der Tastatur gespeichert.');
   renderBoard(); const f = document.activeElement?.dataset?.f; $('#panel').replaceChildren(...({ keys: keysPanel, light: lightPanel, side: sidePanel })[S.tab]()); if (f) document.querySelector(`[data-f="${f}"]`)?.focus();
   const n = changedIn(0) + changedIn(1); $('#savebar').hidden = !n; $('#count').textContent = n === 1 ? T('1 Taste geändert') : T('{0} Tasten geändert', n); $('#save').disabled = S.busy;
 }
@@ -79,14 +86,14 @@ function renderBoard() {
   const L = light(), custom = S.tab === 'light' && L.custom, caps = $('#caps');
   const colors = custom ? S.dev.keyColors[L.group] : null;
   caps.replaceChildren(...LAYOUT.map(k => {
-    const v = getV(S.profile, k[5], S.layer) ?? null, i = k[5], empty = v === null || S.layer === 'shift' && v === 0, text = S.tab === 'keys' ? (empty ? '' : Keys.label(v, !S.profile, S.german)) : keyName(k);
+    const v = getV(S.profile, k[5], S.layer) ?? null, i = k[5], empty = v === null || isX(S.layer) && v === 0, text = S.tab === 'keys' ? (empty ? '' : Keys.label(v, !S.profile, S.german)) : keyName(k);
     const b = el('button', { className: 'cap' + (/^([A-Z0-9]|[^A-Za-z0-9]|F([1-9]|1[0-2])|Num[0-9] ?|Num ?\.)$/.test(k[0]) ? '' : ' dark') + (text.length > (k[3] > 40 ? 12 : 4) ? ' small' : ''), title: keyName(k) });
     b.lang = T.lang(); b.append(text);
     b.style.cssText = `left:${(k[1] - 14) / 6.36}%;top:${(k[2] - 27) / 2}%;width:${k[3] / 6.36}%;height:${k[4] / 2}%`;
-    b.setAttribute('aria-label', T('Taste {0}, Belegung {1}', keyName(k), text || T(S.layer === 'shift' ? 'wie gewohnt mit Shift' : 'wie ohne Fn')));
+    b.setAttribute('aria-label', T('Taste {0}, Belegung {1}', keyName(k), text || T(isX(S.layer) ? 'wie gewohnt' : 'wie ohne Fn')));
     if (S.tab === 'keys') {
       if (v !== factoryV(i, S.layer)) b.classList.add('mod');
-      if (v === 0 && S.layer !== 'shift') b.classList.add('none'); if (S.sel === i) b.classList.add('sel');
+      if (v === 0 && !isX(S.layer)) b.classList.add('none'); if (S.sel === i) b.classList.add('sel');
       b.onclick = () => { S.sel = i; S.capture = false; render(); };
     } else if (custom) {
       const c = colors[k[6]]; if (c.some(Boolean)) { b.style.background = hex(c); b.style.color = c[0] * .3 + c[1] * .59 + c[2] * .11 > 120 ? '#111' : '#fff'; }
@@ -103,17 +110,17 @@ function renderBoard() {
 }
 
 // ---------- Tasten ----------
-function assign(v) { try { if (S.layer === 'shift') S.shifts[S.profile][S.sel] = (v || 0) >>> 0; else S.maps[S.profile] = Keys.set(map(), S.sel, S.layer, v); } catch (e) { toast(e.message, true); } S.capture = false; render(); }
+function assign(v) { try { if (isX(S.layer)) S.lay[S.layer][S.profile][S.sel] = (v || 0) >>> 0; else S.maps[S.profile] = Keys.set(map(), S.sel, S.layer, v); } catch (e) { toast(e.message, true); } S.capture = false; render(); }
 function keysPanel() {
-  const layer = el('div', { className: 'seg', role: 'group', ariaLabel: T('Ebene') }, ...[['base', T('Normal')], ['fn', T('Mit Fn')], ['shift', T('Mit Shift')]].map(([id, n]) => { const off = id === 'shift' && !shiftOn(); const b = el('button', { textContent: n, disabled: off, title: off ? T('Die Shift-Ebene braucht die Shift-Firmware (siehe LIESMICH, Abschnitt Shift-Ebene).') : '', onclick: () => { S.layer = id; render(); } }); b.dataset.f = 'layer' + id; pressed(b, S.layer === id); return b; }));
+  const layer = el('div', { className: 'seg', role: 'group', ariaLabel: T('Ebene') }, ...[['base', T('Normal')], ['fn', T('Mit Fn')], ...EXTRA.map(l => [l, T('Mit {0}', modName(l))])].map(([id, n]) => { const off = isX(id) && !has(id); const b = el('button', { textContent: n, title: off ? T('Diese Ebene braucht eine Erweiterung der Firmware. Klicken zum Installieren.') : '', onclick: () => { if (off) return setFirmware('layers'); S.layer = id; render(); } }); b.dataset.f = 'layer' + id; pressed(b, S.layer === id); return b; }));
   const lang = el('button', { className: 'quiet', textContent: S.german ? T('Layout: Deutsch') : T('Layout: US'), title: T(LAYOUT_HINT), onclick: () => setLayout(!S.german) }); lang.dataset.f = 'lang';
-  const reset = S.layer === 'shift' ? el('button', { className: 'quiet', textContent: T('Shift-Ebene leeren'), onclick: () => { S.shifts[S.profile] = S.shifts[S.profile].map(() => 0); render(); } })
+  const reset = isX(S.layer) ? el('button', { className: 'quiet', textContent: T('Ebene leeren'), onclick: () => { S.lay[S.layer][S.profile] = S.lay[S.layer][S.profile].map(() => 0); render(); } })
     : el('button', { className: 'quiet', textContent: T('Alle auf Werk'), onclick: () => { S.maps[S.profile] = FACTORY[S.profile].slice(); render(); } });
   if (S.sel === null) return [el('div', { className: 'row' }, el('h2', { textContent: T('Belegung') }), layer, el('div', { className: 'grow' }), lang, reset)];
-  const k = LAYOUT.find(k => k[5] === S.sel), v = getV(S.profile, S.sel, S.layer), fac = factoryV(S.sel, S.layer), mac = !S.profile, sh = S.layer === 'shift';
-  const head = el('div', { className: 'row' }, el('h2', { textContent: T('Taste {0}', keyName(k)) }), el('span', { className: 'now', textContent: v === null ? T('Keine eigene Fn-Belegung') : sh && v === 0 ? T('Keine eigene Shift-Belegung') : '→ ' + Keys.label(v, mac, S.german) }), layer, el('div', { className: 'grow' }),
+  const k = LAYOUT.find(k => k[5] === S.sel), v = getV(S.profile, S.sel, S.layer), fac = factoryV(S.sel, S.layer), mac = !S.profile, sh = isX(S.layer);
+  const head = el('div', { className: 'row' }, el('h2', { textContent: T('Taste {0}', keyName(k)) }), el('span', { className: 'now', textContent: v === null ? T('Keine eigene Fn-Belegung') : sh && v === 0 ? T('Keine eigene Belegung in dieser Ebene') : '→ ' + Keys.label(v, mac, S.german) }), layer, el('div', { className: 'grow' }),
     el('button', { textContent: S.capture ? T('Jetzt Taste drücken …') : T('Taste drücken'), onclick: () => { S.capture = !S.capture; render(); } }),
-    el('button', { textContent: T('Belegung löschen'), title: sh ? T('Die Taste schreibt mit Shift wieder wie gewohnt') : S.layer === 'fn' ? T('Die Taste tut mit gedrückter Fn-Taste nichts mehr') : T('Die Taste tut nichts mehr'), disabled: v === 0, onclick: () => assign(0) }),
+    el('button', { textContent: T('Belegung löschen'), title: sh ? T('Die Taste verhält sich in dieser Ebene wieder wie gewohnt') : S.layer === 'fn' ? T('Die Taste tut mit gedrückter Fn-Taste nichts mehr') : T('Die Taste tut nichts mehr'), disabled: v === 0, onclick: () => assign(0) }),
     ...(sh ? [] : [el('button', { textContent: T('Auf Werk'), disabled: v === fac, onclick: () => assign(fac) })]));
   const groups = Keys.groups(mac, S.german), g = groups.find(x => x.id === S.group);
   const tabs = el('div', { className: 'tabs' }, ...groups.map(x => { const b = el('button', { textContent: x.name, onclick: () => { S.group = x.id; S.mods = 0; render(); } }); b.dataset.f = 'g' + x.id; pressed(b, x.id === S.group); return b; }));
@@ -200,9 +207,9 @@ function sidePanel() {
 // ---------- Kopfzeile ----------
 $('#profile').onclick = e => { if (e.target.dataset.p) { S.profile = +e.target.dataset.p; render(); } };
 $('#tabs').onclick = e => { if (e.target.dataset.t) { S.tab = e.target.dataset.t; S.capture = false; render(); } };
-$('#discard').onclick = () => { S.maps = S.dev.keymaps.map(m => m.slice()); S.shifts = S.dev.shift ? S.dev.shift.map(m => m.slice()) : null; render(); };
+$('#discard').onclick = () => { S.maps = S.dev.keymaps.map(m => m.slice()); S.lay = clone(S.dev.layers); render(); };
 $('#save').onclick = () => work(async () => {
-  if (shiftChanged()) { await api.saveShift(S.shifts); S.dev.shift = S.shifts.map(m => m.slice()); }
+  const ch = layersChanged(); if (ch.length) { await api.saveLayers(Object.fromEntries(ch.map(l => [l, S.lay[l]]))); for (const l of ch) S.dev.layers[l] = S.lay[l].map(m => m.slice()); }
   for (const p of [0, 1]) if (LAYOUT.some(k => getV(p, k[5], 'base') !== getV(p, k[5], 'base', true) || getV(p, k[5], 'fn') !== getV(p, k[5], 'fn', true))) {
     if (!LAYOUT.some(k => Keys.get(S.maps[p], k[5], 'base') === 0x20000000)) throw new Error(T('Im {0}-Profil gibt es keine Fn-Taste mehr. Bitte eine Taste mit Fn belegen.', p ? 'Windows' : 'Mac'));
     await api.saveKeymap(p, S.maps[p]); S.dev.keymaps[p] = S.maps[p].slice();
@@ -211,6 +218,15 @@ $('#save').onclick = () => work(async () => {
 });
 $('#export').onclick = () => work(async () => { await flushLight(); const f = await api.exportFile(); if (f) toast(T('Gesichert: {0}', f)); });
 $('#import').onclick = () => work(async () => { await flushLight(); const f = await api.importFile(); if (f) { S.maps = null; S.dev = null; S.online = false; await load(); toast(T('Eingespielt: {0}', f)); } });
+
+// ---------- Firmware ----------
+api.onProgress(p => { S.flash = p; renderOffline(); $('#offline').hidden = false; });
+async function afterFlash(r, ok) { S.flash = null; S.online = false; S.dev = null; S.maps = null; S.lay = null; S.boot = false; for (let i = 0; ; i++) { try { await load(); break; } catch (e) { if (i > 8) throw e; await new Promise(r => setTimeout(r, 1000)); } } if (r) toast(T(ok)); }
+function setFirmware(want) {
+  if (window.hasUnsaved()) return toast(T('Bitte zuerst die geänderten Tasten speichern oder verwerfen.'), true);
+  work(async () => { try { const r = await api.firmware(want); if (r) { await afterFlash(r, r.state === 'layers' ? 'Ebenen Shift, Alt und AltGr installiert' : 'Originalfirmware wiederhergestellt'); if (r.state === 'layers') S.layer = 'shift'; } } finally { S.flash = null; } });
+}
+$('#recover').onclick = () => work(async () => { try { S.flash = { step: 'read', i: 0, n: 1 }; render(); const r = await api.recover(); await afterFlash(r, 'Firmware zurückgeschrieben'); } finally { S.flash = null; } });
 
 // ---------- Einstellungen ----------
 function translatePage() { document.documentElement.lang = T.lang(); document.querySelectorAll('[data-i]').forEach(e => { e.textContent = T(e.dataset.i); }); document.querySelectorAll('[data-a]').forEach(e => e.setAttribute('aria-label', T(e.dataset.a))); }
@@ -222,6 +238,9 @@ function settings() {
   const f = document.activeElement?.dataset?.set;
   $('#settings').replaceChildren(el('h2', { textContent: T('Einstellungen') }), seg(T('Sprache'), [['English', 'en'], ['Deutsch', 'de']], T.lang(), setLang),
     seg(T('Tastaturlayout'), [[T('US'), false], [T('Deutsch (Ä Ö Ü ß)'), true]], S.german, setLayout), el('p', { className: 'mute', textContent: T(LAYOUT_HINT) }),
+    ...(S.online && S.dev ? [el('div', { className: 'setting' }, el('span', { textContent: T('Firmware') }), el('span', { className: 'mute', textContent: [T('1.07 (Original)'), T('1.07 mit Shift-Ebene (alte Version)'), T('1.07 mit Ebenen Shift, Alt und AltGr')][S.dev.patch || 0] })),
+      el('div', { className: 'row' }, el('div', { className: 'grow' }), ...(S.dev.patch ? [el('button', { textContent: T('Originalfirmware wiederherstellen …'), onclick: () => { $('#settings').close(); setFirmware('original'); } })] : []),
+        ...(S.dev.patch < 2 ? [el('button', { className: 'primary', textContent: T('Ebenen Shift, Alt und AltGr installieren …'), onclick: () => { $('#settings').close(); setFirmware('layers'); } })] : []))] : []),
     el('div', { className: 'row' }, el('div', { className: 'grow' }), el('button', { className: 'primary', textContent: T('Fertig'), onclick: () => $('#settings').close() })));
   if (f) document.querySelector(`[data-set="${f}"]`)?.focus();
 }

@@ -26,8 +26,10 @@ Programm für die NuPhy Air96, erste Version (USB 05AC:024F). Es ändert Tastenb
 - Notfall: Fn + X + B setzt die Tastatur auf Werkseinstellungen zurück (laut NuPhy-Kurzanleitung).
 - Eigene Fn-Belegungen sind für bis zu 10 zusätzliche Tasten je Profil möglich.
 
-## Shift-Ebene (nur mit gepatchter Firmware)
-Mit dem Firmware-Patch aus `firmware/` gibt es unter „Tasten“ eine dritte Ebene „Mit Shift“. Jede Taste kann dort je Profil eine eigene Belegung bekommen, die bei gehaltenem Shift gesendet wird, z. B. Shift + A = „1“. Leere Tasten schreiben mit Shift wie gewohnt. Ohne Patch bleibt die Ebene ausgegraut. Aufspielen, Prüfen und Zurück zum Original stehen in [firmware/LIESMICH.md](firmware/LIESMICH.md). Die Tabelle belegt die Makroplätze 24–31.
+## Ebenen Shift, Alt und AltGr (Firmware-Erweiterung)
+Unter Einstellungen → „Ebenen Shift, Alt und AltGr installieren …“ ergänzt Air96 Studio die Firmware der Tastatur (nur Air96 V1 mit Firmware 1.07). Das dauert etwa 10–30 Sekunden, das Kabel bleibt dabei stecken. Belegung und Licht bleiben erhalten, die Makroplätze 8–31 entfallen. Danach gibt es unter „Tasten“ die Ebenen „Mit Shift“, „Mit Alt“ und „Mit AltGr“ (Mac-Profil: Option links / Option rechts). Jede Taste kann dort je Profil eine eigene Belegung bekommen, z. B. für US-Zeichen auf einem deutsch eingestellten Rechner. Leere Tasten verhalten sich wie gewohnt.
+
+„Originalfirmware wiederherstellen …“ macht alles rückgängig. Bricht ein Schreibvorgang ab, zeigt das Programm „Firmware zurückschreiben“. Vor jeder Änderung wird die komplette Firmware gesichert („Auto-Sicherungen“ → `Firmware`). Technik, Vorrang der Ebenen und Werkzeuge: [firmware/LIESMICH.md](firmware/LIESMICH.md).
 
 ## Standardprofil
 `Standardprofil.json` enthält das Windows-Profil (Y/Z und Komma-Taste im Ziffernblock für Deutsch angepasst) und die Mac-Belegung vom 16.12.2026. Tastenlicht und Seitenstreifen sind in beiden Stellungen aus. Mit „Einspielen“ auf die Tastatur schreiben.

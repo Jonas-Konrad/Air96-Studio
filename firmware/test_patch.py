@@ -11,7 +11,7 @@ class CPU:
         s.code, s.x, s.bits = code, xdata, bits
         s.onprocess = None; s.A = 0; s.B = 0; s.C = 0; s.DPTR = 0; s.R = [0] * 8; s.stack = []; s.calls = []
     def bit(s, b):
-        if b == 0xE7: return (s.A >> 7) & 1
+        if 0xE0 <= b <= 0xE7: return (s.A >> (b - 0xE0)) & 1
         return s.bits.get(b, 0)
     def rel(s, pc, off): return pc + (off - 256 if off > 127 else off)
     def run(s, pc, maxsteps=5000):
@@ -65,6 +65,9 @@ class CPU:
                 if ret == 'TOP': return
                 pc = ret
             elif o == 0xE4: s.A = 0; pc += 1
+            elif o == 0xD3: s.C = 1; pc += 1
+            elif o == 0xC3: s.C = 0; pc += 1
+            elif o == 0x23: s.A = ((s.A << 1) | (s.A >> 7)) & 0xFF; pc += 1
             elif o == 0x45: s.A |= s.getdir(b1); pc += 2
             elif o == 0x55: s.A &= s.getdir(b1); pc += 2
             elif o == 0x64: s.A ^= b1; pc += 2
@@ -106,8 +109,9 @@ class KB:
         s.log.append((k, 'los' if release else 'drueck', '%08x' % struct.unpack('>I', bytes([typ, sent[2], mods, code]))[0]))
         return '%08x' % struct.unpack('>I', bytes([typ, sent[2], mods, code]))[0]
 
-def setshift(img, profile, k, value):
-    o = 0xE800 + profile * 0x200 + k * 4
+PAGE = {'shift': 0xE800, 'alt': 0xE400, 'altgr': 0xE000}
+def setshift(img, profile, k, value, layer='shift'):
+    o = PAGE[layer] + profile * 0x200 + k * 4
     img[o:o + 4] = struct.pack('>I', value)
 
 ok = True
@@ -173,4 +177,38 @@ kb = KB(img)
 kb.event(4, LSHIFT, False); kb.event(30, 0x1A, False); kb.event(6, 0x02000000, False)
 kb.event(30, 0x1A, True); check('eine von zwei los: Shift bleibt ausgeblendet', kb.x[0x575] == 0)
 kb.event(6, 0x02000000, True); check('beide los: Shift wieder da', kb.x[0x575] == 0x02)
+# ---------- Alt und AltGr ----------
+LALT, RALT, RSHIFT = 0x060000E2, 0x060000E6, 0x060000E5
+setshift(img, 0, 30, 0x00000036, 'alt')      # Alt + Taste 30 -> Code 36
+setshift(img, 0, 30, 0x00000037, 'altgr')    # AltGr + Taste 30 -> Code 37
+setshift(img, 0, 50, 0x00004014, 'altgr')    # AltGr + Taste 50 -> AltGr+Q (behaelt AltGr)
+setshift(img, 1, 30, 0x00000038, 'alt')      # Windows-Profil
+kb = KB(img)
+kb.event(11, LALT, False); check('Alt gedrueckt -> Report Alt', kb.x[0x575] == 0x04)
+r = kb.event(30, 0x1A, False); check('Alt-Ebene liefert 36', r == '00000036' and kb.x[0x575] == 0)
+r = kb.event(30, 0x1A, True); check('Alt-Ebene Loslassen 36', r == '00000036' and kb.x[0x575] == 0x04)
+kb.event(11, LALT, True); check('Alt los -> leer', kb.x[0x575] == 0)
+kb = KB(img)
+kb.event(53, RALT, False); r = kb.event(30, 0x1A, False); check('AltGr-Ebene liefert 37', r == '00000037' and kb.x[0x575] == 0)
+kb.event(53, RALT, True); r = kb.event(30, 0x1A, True); check('AltGr zuerst los: Loslassen 37, nichts haengt', r == '00000037' and kb.x[0x575] == 0)
+kb = KB(img)
+kb.event(53, RALT, False); r = kb.event(50, 0x14, False); check('AltGr-Eintrag mit AltGr behaelt AltGr', r == '00004014' and kb.x[0x575] == 0x40)
+kb.event(50, 0x14, True); kb.event(53, RALT, True); check('danach sauber (AltGr)', kb.x[0x575] == 0)
+kb = KB(img)
+kb.event(53, RALT, False); r = kb.event(31, 0x16, False); check('AltGr ohne Eintrag: normal mit AltGr', r == '00000016' and kb.x[0x575] == 0x40)
+kb = KB(img)
+kb.event(4, LSHIFT, False); kb.event(53, RALT, False); r = kb.event(30, 0x1A, False)
+check('Shift+AltGr: AltGr hat Vorrang, Shift bleibt', r == '00000037' and kb.x[0x575] == 0x02)
+kb.event(30, 0x1A, True); check('Shift+AltGr: nach Loslassen beide wieder da', kb.x[0x575] == 0x42)
+kb = KB(img)
+kb.event(11, LALT, False); kb.event(4, LSHIFT, False); r = kb.event(30, 0x1A, False); check('Alt vor Shift', r == '00000036' and kb.x[0x575] == 0x02)
+kb = KB(img); kb.fn = True
+kb.event(53, RALT, False); r = kb.event(30, 0x1A, False); check('Fn hat Vorrang vor AltGr', r == '0000001a')
+kb = KB(img, profile=1)
+kb.event(11, LALT, False); r = kb.event(30, 0x1A, False); check('Alt-Ebene Windows-Tabelle', r == '00000038')
+kb = KB(img)   # Taste mit Shift gedrueckt, Alt dazu, dann los: Loslassen aus der Shift-Tabelle
+kb.event(4, LSHIFT, False); kb.event(30, 0x1A, False); kb.event(11, LALT, False); r = kb.event(30, 0x1A, True)
+check('Loslassen aus der Ebene des Drueckens', r == '00000034')
+kb = KB(img)   # Ebenen-Taste gedrueckt, Fn gedrueckt, Taste los
+kb.event(4, LSHIFT, False); kb.event(30, 0x1A, False); kb.fn = True; r = kb.event(30, 0x1A, True); check('Fn waehrend gehalten: Loslassen bleibt passend', r == '00000034')
 print('ALLE TESTS OK' if ok else 'FEHLER')
