@@ -12,6 +12,7 @@ The app is in **English** by default and can be switched to German under Setting
 - Backlight effects, brightness, speed, and individual colors per key
 - Side light effect, color, brightness and speed
 - English and German interface; US and German keyboard layout (Ä, Ö, Ü, ß) in either language
+- With the US layout: a “German” tab puts ä, ö, ü, Ä, Ö, Ü, ß, €, §, °, ´, ², ³ and µ on any key or Fn key (Windows: set the layout to “US-International”; macOS: ß, €, §, ° and µ)
 - Backup and restore; an automatic backup is made before the first change after each start
 
 ## Status
