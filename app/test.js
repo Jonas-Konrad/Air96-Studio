@@ -49,4 +49,11 @@ for (const [c, v] of dw) assert.equal(K.label(v, false, true), c); for (const [c
 assert.equal(new Set(dw.map(i => i[1])).size, dw.length); assert.equal(new Set(dm.map(i => i[1])).size, dm.length);
 assert.equal(K.label(0x00000514, false, true), '@'); assert.equal(K.label(0x00000514, false, false), 'ä');
 assert.equal(new Set(win.map(i => i[1])).size, win.length);
+// Shift-Ebene: Tabelle Mac 0-511 / Windows 512-1023, je 128 Einträge; gehört nicht zu den normalen Blöcken
+assert.ok(!L.BLOCKS.includes('shift') && L.CMD.shift.addr === 0xe8 && L.CMD.shift.cmd === 0x05);
+const st = [Array.from({ length: 128 }, (_, i) => i === 9 ? 0x1e : 0), Array.from({ length: 128 }, (_, i) => i === 8 ? 0x0220 : i)];
+const sb = L.encodeShift(st); assert.equal(sb.length, 1024); assert.deepEqual(L.decodeShift(sb), st);
+assert.equal(sb.readUInt32BE(9 * 4), 0x1e); assert.equal(sb.readUInt32BE(512 + 8 * 4), 0x0220);
+assert.throws(() => L.encodeShift([[1], []]));
+assert.ok(LAYOUT.every(k => k[5] < L.SHIFT_KEYS), 'Tastenindex passt nicht in die Shift-Tabelle');
 console.log('Alle Prüfungen bestanden');

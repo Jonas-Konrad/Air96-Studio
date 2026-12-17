@@ -19,8 +19,13 @@ const keyName = k => T(k[5] === 112 ? 'Num Enter' : k[5] === 11 ? (S.profile ? '
 const hex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''), rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const map = () => S.maps[S.profile], orig = () => S.dev.keymaps[S.profile];
 const light = () => S.dev.light.profiles[S.profile];
-const changedIn = p => S.maps ? LAYOUT.filter(k => differs(S.maps[p], S.dev.keymaps[p], k[5])).length : 0;
-const differs = (a, b, i) => ['base', 'fn'].some(l => Keys.get(a, i, l) !== Keys.get(b, i, l));
+const shiftOn = () => !!(S.dev && S.dev.shift && S.shifts);
+// Wert einer Taste in einer Ebene; Shift-Ebene: 0 = keine eigene Belegung (Taste schreibt mit Shift wie gewohnt)
+const getV = (p, i, layer, dev) => layer === 'shift' ? (shiftOn() ? (dev ? S.dev.shift : S.shifts)[p][i] ?? 0 : null) : Keys.get(dev ? S.dev.keymaps[p] : S.maps[p], i, layer);
+const factoryV = (i, layer) => layer === 'shift' ? 0 : Keys.get(FACTORY[S.profile], i, layer);
+const changedIn = p => S.maps ? LAYOUT.filter(k => differs(p, k[5])).length : 0;
+const differs = (p, i) => ['base', 'fn', ...(shiftOn() ? ['shift'] : [])].some(l => getV(p, i, l) !== getV(p, i, l, true));
+const shiftChanged = () => shiftOn() && [0, 1].some(p => S.shifts[p].some((v, i) => v !== S.dev.shift[p][i]));
 window.hasUnsaved = () => !!(S.online && (changedIn(0) || changedIn(1)));
 
 let toastT;
@@ -29,7 +34,8 @@ async function work(fn) { if (S.busy) return; S.busy = true; document.body.style
 
 async function load(keepProfile) {
   const d = await api.read(); const pending = window.hasUnsaved();
-  S.dev = d; if (!pending) S.maps = d.keymaps.map(m => m.slice());
+  S.dev = d; if (!pending) { S.maps = d.keymaps.map(m => m.slice()); S.shifts = d.shift ? d.shift.map(m => m.slice()) : null; }
+  if (!d.shift && S.layer === 'shift') S.layer = 'base';
   if (!keepProfile) S.profile = d.light.active;
   S.online = true;
 }
@@ -64,7 +70,7 @@ function render() {
   document.querySelectorAll('#profile button').forEach(b => pressed(b, +b.dataset.p === S.profile));
   document.querySelectorAll('#tabs button').forEach(b => pressed(b, b.dataset.t === S.tab));
   const other = S.dev.light.active !== S.profile ? T('Der Schalter an der Tastatur steht auf {0}. Du bearbeitest das andere Profil.', S.dev.light.active ? 'Windows' : 'Mac') + ' ' : '';
-  $('#hint').textContent = other + T(S.tab === 'keys' ? (S.layer === 'fn' ? 'Leere Tasten verhalten sich mit gedrückter Fn-Taste wie ohne.' : S.sel === null ? 'Taste anklicken und neue Belegung wählen.' : 'Ein Punkt markiert Tasten, die vom Werkszustand abweichen.') : S.tab === 'light' && light().custom ? 'Tasten anklicken oder überstreichen, um sie einzufärben.' : S.tab === 'light' ? 'Änderungen am Licht werden sofort in der Tastatur gespeichert.' : 'Änderungen an den Streifen werden sofort in der Tastatur gespeichert.');
+  $('#hint').textContent = other + T(S.tab === 'keys' ? (S.layer === 'shift' ? 'Leere Tasten schreiben mit Shift wie gewohnt. Eine Belegung der Shift-Ebene kommt ohne Shift an, außer sie enthält selbst Shift.' : S.layer === 'fn' ? 'Leere Tasten verhalten sich mit gedrückter Fn-Taste wie ohne.' : S.sel === null ? 'Taste anklicken und neue Belegung wählen.' : 'Ein Punkt markiert Tasten, die vom Werkszustand abweichen.') : S.tab === 'light' && light().custom ? 'Tasten anklicken oder überstreichen, um sie einzufärben.' : S.tab === 'light' ? 'Änderungen am Licht werden sofort in der Tastatur gespeichert.' : 'Änderungen an den Streifen werden sofort in der Tastatur gespeichert.');
   renderBoard(); const f = document.activeElement?.dataset?.f; $('#panel').replaceChildren(...({ keys: keysPanel, light: lightPanel, side: sidePanel })[S.tab]()); if (f) document.querySelector(`[data-f="${f}"]`)?.focus();
   const n = changedIn(0) + changedIn(1); $('#savebar').hidden = !n; $('#count').textContent = n === 1 ? T('1 Taste geändert') : T('{0} Tasten geändert', n); $('#save').disabled = S.busy;
 }
@@ -73,14 +79,14 @@ function renderBoard() {
   const L = light(), custom = S.tab === 'light' && L.custom, caps = $('#caps');
   const colors = custom ? S.dev.keyColors[L.group] : null;
   caps.replaceChildren(...LAYOUT.map(k => {
-    const v = Keys.get(map(), k[5], S.layer) ?? null, i = k[5], text = S.tab === 'keys' ? (v === null ? '' : Keys.label(v, !S.profile, S.german)) : keyName(k);
+    const v = getV(S.profile, k[5], S.layer) ?? null, i = k[5], empty = v === null || S.layer === 'shift' && v === 0, text = S.tab === 'keys' ? (empty ? '' : Keys.label(v, !S.profile, S.german)) : keyName(k);
     const b = el('button', { className: 'cap' + (/^([A-Z0-9]|[^A-Za-z0-9]|F([1-9]|1[0-2])|Num[0-9] ?|Num ?\.)$/.test(k[0]) ? '' : ' dark') + (text.length > (k[3] > 40 ? 12 : 4) ? ' small' : ''), title: keyName(k) });
     b.lang = T.lang(); b.append(text);
     b.style.cssText = `left:${(k[1] - 14) / 6.36}%;top:${(k[2] - 27) / 2}%;width:${k[3] / 6.36}%;height:${k[4] / 2}%`;
-    b.setAttribute('aria-label', T('Taste {0}, Belegung {1}', keyName(k), text || T('wie ohne Fn')));
+    b.setAttribute('aria-label', T('Taste {0}, Belegung {1}', keyName(k), text || T(S.layer === 'shift' ? 'wie gewohnt mit Shift' : 'wie ohne Fn')));
     if (S.tab === 'keys') {
-      if (v !== Keys.get(FACTORY[S.profile], i, S.layer)) b.classList.add('mod');
-      if (v === 0) b.classList.add('none'); if (S.sel === i) b.classList.add('sel');
+      if (v !== factoryV(i, S.layer)) b.classList.add('mod');
+      if (v === 0 && S.layer !== 'shift') b.classList.add('none'); if (S.sel === i) b.classList.add('sel');
       b.onclick = () => { S.sel = i; S.capture = false; render(); };
     } else if (custom) {
       const c = colors[k[6]]; if (c.some(Boolean)) { b.style.background = hex(c); b.style.color = c[0] * .3 + c[1] * .59 + c[2] * .11 > 120 ? '#111' : '#fff'; }
@@ -97,17 +103,18 @@ function renderBoard() {
 }
 
 // ---------- Tasten ----------
-function assign(v) { try { S.maps[S.profile] = Keys.set(map(), S.sel, S.layer, v); } catch (e) { toast(e.message, true); } S.capture = false; render(); }
+function assign(v) { try { if (S.layer === 'shift') S.shifts[S.profile][S.sel] = (v || 0) >>> 0; else S.maps[S.profile] = Keys.set(map(), S.sel, S.layer, v); } catch (e) { toast(e.message, true); } S.capture = false; render(); }
 function keysPanel() {
-  const layer = el('div', { className: 'seg', role: 'group', ariaLabel: T('Ebene') }, ...[['base', T('Normal')], ['fn', T('Mit Fn')]].map(([id, n]) => { const b = el('button', { textContent: n, onclick: () => { S.layer = id; render(); } }); b.dataset.f = 'layer' + id; pressed(b, S.layer === id); return b; }));
+  const layer = el('div', { className: 'seg', role: 'group', ariaLabel: T('Ebene') }, ...[['base', T('Normal')], ['fn', T('Mit Fn')], ['shift', T('Mit Shift')]].map(([id, n]) => { const off = id === 'shift' && !shiftOn(); const b = el('button', { textContent: n, disabled: off, title: off ? T('Die Shift-Ebene braucht die Shift-Firmware (siehe LIESMICH, Abschnitt Shift-Ebene).') : '', onclick: () => { S.layer = id; render(); } }); b.dataset.f = 'layer' + id; pressed(b, S.layer === id); return b; }));
   const lang = el('button', { className: 'quiet', textContent: S.german ? T('Layout: Deutsch') : T('Layout: US'), title: T(LAYOUT_HINT), onclick: () => setLayout(!S.german) }); lang.dataset.f = 'lang';
-  const reset = el('button', { className: 'quiet', textContent: T('Alle auf Werk'), onclick: () => { S.maps[S.profile] = FACTORY[S.profile].slice(); render(); } });
+  const reset = S.layer === 'shift' ? el('button', { className: 'quiet', textContent: T('Shift-Ebene leeren'), onclick: () => { S.shifts[S.profile] = S.shifts[S.profile].map(() => 0); render(); } })
+    : el('button', { className: 'quiet', textContent: T('Alle auf Werk'), onclick: () => { S.maps[S.profile] = FACTORY[S.profile].slice(); render(); } });
   if (S.sel === null) return [el('div', { className: 'row' }, el('h2', { textContent: T('Belegung') }), layer, el('div', { className: 'grow' }), lang, reset)];
-  const k = LAYOUT.find(k => k[5] === S.sel), v = Keys.get(map(), S.sel, S.layer), fac = Keys.get(FACTORY[S.profile], S.sel, S.layer), mac = !S.profile;
-  const head = el('div', { className: 'row' }, el('h2', { textContent: T('Taste {0}', keyName(k)) }), el('span', { className: 'now', textContent: v === null ? T('Keine eigene Fn-Belegung') : '→ ' + Keys.label(v, mac, S.german) }), layer, el('div', { className: 'grow' }),
+  const k = LAYOUT.find(k => k[5] === S.sel), v = getV(S.profile, S.sel, S.layer), fac = factoryV(S.sel, S.layer), mac = !S.profile, sh = S.layer === 'shift';
+  const head = el('div', { className: 'row' }, el('h2', { textContent: T('Taste {0}', keyName(k)) }), el('span', { className: 'now', textContent: v === null ? T('Keine eigene Fn-Belegung') : sh && v === 0 ? T('Keine eigene Shift-Belegung') : '→ ' + Keys.label(v, mac, S.german) }), layer, el('div', { className: 'grow' }),
     el('button', { textContent: S.capture ? T('Jetzt Taste drücken …') : T('Taste drücken'), onclick: () => { S.capture = !S.capture; render(); } }),
-    el('button', { textContent: T('Belegung löschen'), title: S.layer === 'fn' ? T('Die Taste tut mit gedrückter Fn-Taste nichts mehr') : T('Die Taste tut nichts mehr'), disabled: v === 0, onclick: () => assign(0) }),
-    el('button', { textContent: T('Auf Werk'), disabled: v === fac, onclick: () => assign(fac) }));
+    el('button', { textContent: T('Belegung löschen'), title: sh ? T('Die Taste schreibt mit Shift wieder wie gewohnt') : S.layer === 'fn' ? T('Die Taste tut mit gedrückter Fn-Taste nichts mehr') : T('Die Taste tut nichts mehr'), disabled: v === 0, onclick: () => assign(0) }),
+    ...(sh ? [] : [el('button', { textContent: T('Auf Werk'), disabled: v === fac, onclick: () => assign(fac) })]));
   const groups = Keys.groups(mac, S.german), g = groups.find(x => x.id === S.group);
   const tabs = el('div', { className: 'tabs' }, ...groups.map(x => { const b = el('button', { textContent: x.name, onclick: () => { S.group = x.id; S.mods = 0; render(); } }); b.dataset.f = 'g' + x.id; pressed(b, x.id === S.group); return b; }));
   const items = list => el('div', { className: 'items' }, ...list.map(([n, code]) => { const b = el('button', { textContent: n, onclick: () => assign(code) }); pressed(b, code === v); return b; }));
@@ -193,9 +200,10 @@ function sidePanel() {
 // ---------- Kopfzeile ----------
 $('#profile').onclick = e => { if (e.target.dataset.p) { S.profile = +e.target.dataset.p; render(); } };
 $('#tabs').onclick = e => { if (e.target.dataset.t) { S.tab = e.target.dataset.t; S.capture = false; render(); } };
-$('#discard').onclick = () => { S.maps = S.dev.keymaps.map(m => m.slice()); render(); };
+$('#discard').onclick = () => { S.maps = S.dev.keymaps.map(m => m.slice()); S.shifts = S.dev.shift ? S.dev.shift.map(m => m.slice()) : null; render(); };
 $('#save').onclick = () => work(async () => {
-  for (const p of [0, 1]) if (changedIn(p)) {
+  if (shiftChanged()) { await api.saveShift(S.shifts); S.dev.shift = S.shifts.map(m => m.slice()); }
+  for (const p of [0, 1]) if (LAYOUT.some(k => getV(p, k[5], 'base') !== getV(p, k[5], 'base', true) || getV(p, k[5], 'fn') !== getV(p, k[5], 'fn', true))) {
     if (!LAYOUT.some(k => Keys.get(S.maps[p], k[5], 'base') === 0x20000000)) throw new Error(T('Im {0}-Profil gibt es keine Fn-Taste mehr. Bitte eine Taste mit Fn belegen.', p ? 'Windows' : 'Mac'));
     await api.saveKeymap(p, S.maps[p]); S.dev.keymaps[p] = S.maps[p].slice();
   }

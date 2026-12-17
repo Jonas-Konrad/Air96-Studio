@@ -6,3 +6,6 @@ entwicklung/*.png
 .DS_Store
 .claude/
 *.dmg
+sicherung/
+firmware/*.hex
+firmware/*.bin

@@ -16,6 +16,9 @@ The app is in **English** by default and can be switched to German under Setting
 - With the German layout: a “Symbols” tab puts every character that needs Shift or AltGr (Mac: Option) on a single key, e.g. @ € { [ ] } \ ~ | ² ³ µ ! " § $ % & / ( ) = ? ` ° * ' ; : _ >
 - Backup and restore; an automatic backup is made before the first change after each start
 
+## Shift layer (patched firmware)
+With the firmware patch in `firmware/` (flashed with [sinowisp](https://github.com/carlossless/sinowealth-kb-tool)), the Keys tab gets a third layer "With Shift": every key can have its own assignment while Shift is held, per profile. Without the patch the layer stays disabled. How to flash, verify and go back to the original firmware: [firmware/LIESMICH.md](firmware/LIESMICH.md) (German). At your own risk; the NuPhy bootloader is never touched.
+
 ## Status
 - Vibe-coded with Claude and tested on one Air96 V1 (USB 05AC:024F, firmware 1.07) on an Apple silicon Mac.
 - **The Windows version builds, but has not been tested yet.** Feedback is welcome.

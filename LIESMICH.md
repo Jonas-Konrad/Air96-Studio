@@ -26,6 +26,9 @@ Programm für die NuPhy Air96, erste Version (USB 05AC:024F). Es ändert Tastenb
 - Notfall: Fn + X + B setzt die Tastatur auf Werkseinstellungen zurück (laut NuPhy-Kurzanleitung).
 - Eigene Fn-Belegungen sind für bis zu 10 zusätzliche Tasten je Profil möglich.
 
+## Shift-Ebene (nur mit gepatchter Firmware)
+Mit dem Firmware-Patch aus `firmware/` gibt es unter „Tasten“ eine dritte Ebene „Mit Shift“. Jede Taste kann dort je Profil eine eigene Belegung bekommen, die bei gehaltenem Shift gesendet wird, z. B. Shift + A = „1“. Leere Tasten schreiben mit Shift wie gewohnt. Ohne Patch bleibt die Ebene ausgegraut. Aufspielen, Prüfen und Zurück zum Original stehen in [firmware/LIESMICH.md](firmware/LIESMICH.md). Die Tabelle belegt die Makroplätze 24–31.
+
 ## Standardprofil
 `Standardprofil.json` enthält das Windows-Profil (Y/Z und Komma-Taste im Ziffernblock für Deutsch angepasst) und die Mac-Belegung vom 16.12.2026. Tastenlicht und Seitenstreifen sind in beiden Stellungen aus. Mit „Einspielen“ auf die Tastatur schreiben.
 

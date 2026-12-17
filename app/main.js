@@ -25,6 +25,7 @@ function unpack(text) {
     out[n] = Buffer.from(j.bloecke[n], 'hex');
     const bad = L.validate(n, out[n]); if (bad) throw new Error(T('Die Sicherung ist beschädigt ({0}: {1}).', n, bad));
   }
+  if (typeof j.bloecke.shift === 'string') { out.shift = Buffer.from(j.bloecke.shift, 'hex'); if (out.shift.length !== 1024) throw new Error(T('Die Sicherung ist beschädigt ({0}: {1}).', 'shift', T('falsche Länge'))); }
   return out;
 }
 let saved = false;
@@ -35,7 +36,7 @@ async function autoBackup(force) { // einmal je Programmstart und vor jedem Eins
   fs.writeFileSync(path.join(backupDir(), `Air96 ${t}.json`), JSON.stringify(pack(all), null, 1));
   saved = true;
 }
-const view = b => ({ keymaps: [L.decodeKeymap(b.keymapMac), L.decodeKeymap(b.keymapWin)], light: L.decodeConfig(b.config), palette: L.decodePalette(b.palette), keyColors: L.decodeKeyColors(Buffer.concat([b.keycolorsA, b.keycolorsB])) });
+const view = b => ({ keymaps: [L.decodeKeymap(b.keymapMac), L.decodeKeymap(b.keymapWin)], light: L.decodeConfig(b.config), palette: L.decodePalette(b.palette), keyColors: L.decodeKeyColors(Buffer.concat([b.keycolorsA, b.keycolorsB])), shift: b.shift ? L.decodeShift(b.shift) : null });
 
 const handle = (n, fn) => ipcMain.handle(n, async (_e, ...a) => { try { return { ok: true, value: await fn(...a) }; } catch (e) { log(n + ': ' + e.message); return { ok: false, error: e.message, code: e.code }; } });
 handle('lang', l => { T.set(l); });
@@ -45,6 +46,11 @@ handle('keymap', async (p, map) => {
   if (![0, 1].includes(p) || !Array.isArray(map) || map.length !== 256) throw new Error(T('Ungültige Belegung.'));
   await autoBackup();
   return kb.writeBlocks({ [p ? 'keymapWin' : 'keymapMac']: L.encodeKeymap(map) });
+});
+handle('shift', async t => {
+  if (!Array.isArray(t) || t.length !== 2) throw new Error(T('Ungültige Belegung.'));
+  await autoBackup();
+  return kb.writeBlocks({ shift: L.encodeShift(t) });
 });
 handle('light', async (p, s) => { await autoBackup(); return kb.setLight(p, s); });
 handle('export', async () => {
@@ -58,7 +64,9 @@ handle('import', async () => {
   const blocks = unpack(fs.readFileSync(r.filePaths[0], 'utf8'));
   const q = await dialog.showMessageBox(win, { type: 'question', buttons: [T('Einspielen'), T('Abbrechen')], defaultId: 0, cancelId: 1, message: T('Sicherung auf die Tastatur schreiben?'), detail: T('Belegung und Licht der Tastatur werden ersetzt. Der jetzige Stand wird vorher automatisch gesichert.') });
   if (q.response) return null;
-  await autoBackup(true); await kb.writeBlocks(blocks); return path.basename(r.filePaths[0]);
+  await autoBackup(true);
+  if (blocks.shift && !(await kb.readAll()).shift) delete blocks.shift; // Tastatur ohne Shift-Firmware: Makroseite nicht anfassen
+  await kb.writeBlocks(blocks); return path.basename(r.filePaths[0]);
 });
 handle('openPrivacy', () => shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent'));
 handle('restart', () => { app.relaunch(); app.exit(); });

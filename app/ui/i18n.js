@@ -3,6 +3,15 @@
 (function (root) {
   'use strict';
   const EN = {
+    // Shift-Ebene
+    'Mit Shift': 'With Shift',
+    'Die Shift-Ebene braucht die Shift-Firmware (siehe LIESMICH, Abschnitt Shift-Ebene).': 'The Shift layer needs the Shift firmware (see README, section Shift layer).',
+    'Leere Tasten schreiben mit Shift wie gewohnt. Eine Belegung der Shift-Ebene kommt ohne Shift an, außer sie enthält selbst Shift.': 'Empty keys type as usual with Shift. A Shift-layer assignment is sent without Shift unless it contains Shift itself.',
+    'wie gewohnt mit Shift': 'as usual with Shift',
+    'Shift-Ebene leeren': 'Clear Shift layer',
+    'Keine eigene Shift-Belegung': 'No own Shift assignment',
+    'Die Taste schreibt mit Shift wieder wie gewohnt': 'The key types as usual with Shift again',
+    'Auf der Tastatur ist keine Shift-Firmware. Die Shift-Ebene wurde nicht geschrieben.': 'The keyboard has no Shift firmware. The Shift layer was not written.',
     // keys
     'Leertaste': 'Space', 'Druck': 'PrtSc', 'Rollen': 'ScrLk', 'Einfg': 'Ins', 'Pos1': 'Home', 'Bild ↑': 'PgUp', 'Bild ↓': 'PgDn', 'Entf': 'Del', 'Ende': 'End', 'Menü': 'Menu',
     'Strg': 'Ctrl', 'Strg R': 'Ctrl R', 'AltGr': 'Alt R', 'Strg+': 'Ctrl+', 'AltGr+': 'Alt R+',
