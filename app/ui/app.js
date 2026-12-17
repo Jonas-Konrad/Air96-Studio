@@ -13,6 +13,7 @@ const SIDE_COLORS = [['Rot', '#ff0000'], ['Grün', '#00e000'], ['Blau', '#1030ff
 const LAYOUT_HINT = 'Muss zum Tastaturlayout passen, das in macOS oder Windows eingestellt ist. Für Ä, Ö, Ü und ß „Deutsch“ wählen. Die Programmsprache spielt dafür keine Rolle.';
 const UMLAUT_HINT_WIN = 'Für das US-Layout: In Windows das Tastaturlayout „US-International“ einstellen. Die Zeichen kommen dann über AltGr, z. B. ä = AltGr+Q. Mit gedrückter Shift-Taste entstehen auch die Großbuchstaben.';
 const UMLAUT_HINT_MAC = 'Für das Layout „US“ oder „ABC“ in macOS. Ä, Ö und Ü brauchen dort zwei Anschläge (Option+U, dann der Buchstabe) und lassen sich deshalb nicht auf eine Taste legen.';
+const DE_HINT = 'Zeichen, für die man auf der deutschen Tastatur Shift oder AltGr (Mac: Option) braucht. Sie liegen dann ohne Zusatztaste auf einer Taste, z. B. Fn+Q = @.';
 const PRINT = { Backspace: '⌫', Enter: 'Enter', PrtSc: 'Screenshot', Delete: 'Del', CapsLock: 'Caps', LShift: 'Shift links', RShift: 'Shift rechts', LCtrl: 'Ctrl links', RCtrl: 'Ctrl rechts', Space: 'Leertaste', Up: '↑', Down: '↓', Left: '←', Right: '→' };
 const keyName = k => T(k[5] === 112 ? 'Num Enter' : k[5] === 11 ? (S.profile ? 'Win links' : 'Opt links') : k[5] === 17 ? (S.profile ? 'Alt links' : 'Cmd links') : k[5] === 53 ? (S.profile ? 'Alt rechts' : 'Cmd rechts') : (PRINT[k[0]] || k[0]));
 const hex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''), rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -118,7 +119,7 @@ function keysPanel() {
     sel.onchange = () => { if (sel.value) assign(((S.mods << 8) | +sel.value) >>> 0); };
     out.push(el('div', { className: 'row' }, el('span', { textContent: T('Eigenes Kürzel:') }), el('div', { className: 'items' }, ...names.map((n, i) => { const b = el('button', { textContent: n, onclick: () => { S.mods ^= 1 << i; render(); } }); b.dataset.f = 'm' + i; pressed(b, S.mods >> i & 1); return b; })), sel));
   } else out.push(items(g.items));
-  if (g.id === 'umlaute') out.push(el('p', { className: 'mute', textContent: T(mac ? UMLAUT_HINT_MAC : UMLAUT_HINT_WIN) }));
+  if (g.id === 'umlaute') out.push(el('p', { className: 'mute', textContent: T(S.german ? DE_HINT : mac ? UMLAUT_HINT_MAC : UMLAUT_HINT_WIN) }));
   if (g.id === 'zeichen' && !S.german) out.push(el('div', { className: 'row' }, el('button', { className: 'quiet', textContent: T('Ä, Ö, Ü und ß anzeigen (Layout Deutsch)'), onclick: () => setLayout(true) })));
   out.push(el('div', { className: 'row' }, el('div', { className: 'grow' }), lang, reset));
   return out;

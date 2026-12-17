@@ -15,6 +15,7 @@ Programm für die NuPhy Air96, erste Version (USB 05AC:024F). Es ändert Tastenb
 - Das Programm startet auf Englisch. Unter „Settings“ lässt es sich auf Deutsch umstellen. Diese Anleitung nennt die deutschen Bezeichnungen.
 - Davon unabhängig ist das Tastaturlayout (US oder Deutsch), ebenfalls in den Einstellungen. Mit „Deutsch“ lassen sich in beiden Sprachen Ä, Ö, Ü und ß belegen. Das Layout muss zu dem in macOS oder Windows passen, denn die Tastatur sendet nur Tastennummern.
 - Mit dem Layout „US“ gibt es den Reiter „Umlaute“: ä, ö, ü, Ä, Ö, Ü, ß, €, §, °, ´, ², ³ und µ lassen sich auf jede Taste oder Fn-Taste legen, z. B. Fn+A = ä. Unter Windows muss dafür das Tastaturlayout „US-International“ eingestellt sein, die Zeichen kommen dann über AltGr. Unter macOS (Layout „US“ oder „ABC“) gehen nur ß, €, §, ° und µ, weil Umlaute dort zwei Anschläge brauchen.
+- Mit dem Layout „Deutsch“ gibt es stattdessen den Reiter „Sonderzeichen“: Alle Zeichen, die auf der deutschen Tastatur Shift oder AltGr (Mac: Option) brauchen, lassen sich auf eine einzelne Taste legen, z. B. Fn+Q = @, außerdem € { [ ] } \ ~ | ² ³ µ ! " § $ % & / ( ) = ? ` ° * ' ; : _ und >. Auf dem Mac fehlen ° und >, weil ^ und < > dort andere Tastencodes haben, und ~, ² und ³.
 
 ## Gut zu wissen
 - Einstellen geht nur im Kabelbetrieb (Schalter hinten in der Mitte).
