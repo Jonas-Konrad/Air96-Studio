@@ -22,11 +22,20 @@
     0x0e00000c: 'Bluetooth 1', 0x0e00000d: 'Bluetooth 2', 0x0e00000e: 'Bluetooth 3', 0x0e00000f: '2,4 GHz', 0x0e000012: 'Akku anzeigen', 0x0e000013: 'Akku dauerhaft', 0x0e000017: 'Suche (Mac)', 0x0e000001: 'Win-Taste sperren',
     0x0e000011: 'Intern 11', 0x0e000014: 'Standby aus (mit X)', 0x0e000015: 'Standby an (mit X)', 0x0e000016: 'F-Tasten umschalten (mit X)', 0x0e000018: 'Intern 18' };
 
+  // Deutsche Zeichen für das US-Layout: Windows braucht dafür „US-International“ (AltGr), macOS das Layout „US“ oder „ABC“ (Option).
+  // Wert = Typ 0, Modifikatoren, HID-Code. Bits der Modifikatoren: 0x02 Shift, 0x04 Alt/Option, 0x40 AltGr (Alt rechts).
+  const cmb = (mods, code) => ((mods << 8) | code) >>> 0;
+  const GERMAN_WIN = [['ä', cmb(0x40, 0x14)], ['ö', cmb(0x40, 0x13)], ['ü', cmb(0x40, 0x1c)], ['Ä', cmb(0x42, 0x14)], ['Ö', cmb(0x42, 0x13)], ['Ü', cmb(0x42, 0x1c)], ['ß', cmb(0x40, 0x16)],
+    ['€', cmb(0x40, 0x22)], ['§', cmb(0x42, 0x16)], ['°', cmb(0x42, 0x33)], ['´', cmb(0x40, 0x34)], ['²', cmb(0x40, 0x1f)], ['³', cmb(0x40, 0x20)], ['µ', cmb(0x40, 0x10)]];
+  const GERMAN_MAC = [['ß', cmb(0x04, 0x16)], ['€', cmb(0x06, 0x1f)], ['§', cmb(0x04, 0x23)], ['°', cmb(0x06, 0x25)], ['µ', cmb(0x04, 0x10)]];
+  // Strg+Alt wirkt unter Windows wie AltGr, so angelegte Tasten zeigen ebenfalls das Zeichen
+  const GERMAN_LABEL = { win: Object.fromEntries(GERMAN_WIN.flatMap(([c, v]) => [[v, c], [((v & ~0x4000) | 0x0500) >>> 0, c]])), mac: Object.fromEntries(GERMAN_MAC.map(([c, v]) => [v, c])) };
   const type = v => v >>> 24;
   function label(v, mac, de) {
     v >>>= 0;
     if (!v) return T('Keine Funktion');
     if (SPECIAL[v]) return T(SPECIAL[v]);
+    if (!de && GERMAN_LABEL[mac ? 'mac' : 'win'][v]) return GERMAN_LABEL[mac ? 'mac' : 'win'][v];
     const code = v & 0xff, mods = (v >>> 8) & 0xff;
     const M = mac ? MODS_MAC : MODS_WIN;
     if ((type(v) === 6 || type(v) === 0) && code >= 0xe0 && code <= 0xe7 && !mods) return T(M[code.toString(16)]);
@@ -94,6 +103,7 @@
       { id: 'f', name: T('F-Tasten'), items: l([...range(0x3a, 0x45), ...range(0x68, 0x73)]) },
       { id: 'num', name: T('Ziffernblock'), items: l([...range(0x59, 0x62), 0x63, 0x85, 0x54, 0x55, 0x56, 0x57, 0x58, 0x53, 0x67]) },
       { id: 'kuerzel', name: T('Kürzel'), combo: true, items: common.concat(sys).map(([n, v]) => [T(n), v]) },
+      ...(de ? [] : [{ id: 'umlaute', name: T('Umlaute'), items: mac ? GERMAN_MAC : GERMAN_WIN }]),
       { id: 'medien', name: T('Medien'), items: l(Object.keys(MEDIA).map(Number), 4) },
       { id: 'maus', name: T('Maus'), items: l(Object.keys(MOUSE).map(Number), 7) },
       { id: 'tastatur', name: T('Tastatur'), items: [0x0c000100, 0x0c000200, 0x0b000300, 0x12000300, 0x0e00000c, 0x0e00000d, 0x0e00000e, 0x0e00000f, 0x0e000012].map(v => [T(SPECIAL[v]), v]).concat([[T('Keine Funktion'), 0]]) },

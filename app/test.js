@@ -32,6 +32,14 @@ for (const mac of [true, false]) for (const de of [true, false]) {
   T.set('de'); const a = K.groups(mac, de); T.set('en'); const b = K.groups(mac, de);
   assert.deepEqual(a.map(g => g.items.map(i => i[1])), b.map(g => g.items.map(i => i[1])));
   if (de) for (const c of 'ÄÖÜß') assert.ok(b[0].items.some(i => i[0] === c), c);
-  for (const g of b) if (g.id !== 'zeichen') for (const [n] of g.items) assert.ok(!/[äöüßÄÖ]|Strg|Entf|Bild |Licht/.test(n.replace(/[^+⌘⇧⌃⌥]$/, '')), 'nicht übersetzt: ' + n);
+  for (const g of b) if (!['zeichen', 'umlaute'].includes(g.id)) for (const [n] of g.items) assert.ok(!/[äöüßÄÖ]|Strg|Entf|Bild |Licht/.test(n.replace(/[^+⌘⇧⌃⌥]$/, '')), 'nicht übersetzt: ' + n);
 }
+// Deutsche Zeichen im US-Layout: Windows über AltGr (US-International), macOS über Option
+const win = K.groups(false, false).find(g => g.id === 'umlaute').items, macG = K.groups(true, false).find(g => g.id === 'umlaute').items;
+for (const c of 'äöüÄÖÜß€§°´²³µ') assert.ok(win.some(i => i[0] === c), 'Windows fehlt ' + c);
+assert.equal(win.find(i => i[0] === 'ä')[1], 0x00004014); assert.equal(win.find(i => i[0] === 'Ä')[1], 0x00004214); assert.equal(win.find(i => i[0] === 'ß')[1], 0x00004016);
+for (const [c, v] of win) { assert.equal(K.label(v, false, false), c); assert.equal(K.label(((v & ~0x4000) | 0x0500) >>> 0, false, false), c); }
+for (const [c, v] of macG) assert.equal(K.label(v, true, false), c);
+assert.ok(!K.groups(false, true).some(g => g.id === 'umlaute')); assert.equal(K.label(0x00004014, false, true), T('AltGr+') + 'Q');
+assert.equal(new Set(win.map(i => i[1])).size, win.length);
 console.log('Alle Prüfungen bestanden');
