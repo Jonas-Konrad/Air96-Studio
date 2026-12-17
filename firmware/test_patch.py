@@ -1,9 +1,9 @@
-# Mini-8051-Emulator fuer die Befehle im Patch und Szenario-Tests
+# Mini 8051 emulator for the instructions used by the patch, plus scenario tests
 import struct, patch
 
 import sys
-# Aufruf: python3 test_patch.py <ausgelesen.hex>  (eigener Auszug mit sinowisp, wird nicht verändert)
-raw = patch.read_hex(sys.argv[1]) if len(sys.argv) > 1 else sys.exit('python3 test_patch.py <ausgelesen.hex>')
+# Usage: python3 test_patch.py <dump.hex>  (your own dump made with sinowisp, not modified)
+raw = patch.read_hex(sys.argv[1]) if len(sys.argv) > 1 else sys.exit('python3 test_patch.py <dump.hex>')
 IMG = bytearray(patch.build(raw))
 
 class CPU:
@@ -71,8 +71,8 @@ class CPU:
             elif o == 0x45: s.A |= s.getdir(b1); pc += 2
             elif o == 0x55: s.A &= s.getdir(b1); pc += 2
             elif o == 0x64: s.A ^= b1; pc += 2
-            else: raise Exception('Befehl nicht emuliert %02x bei %04x' % (o, pc))
-        raise Exception('Endlosschleife')
+            else: raise Exception('instruction not emulated %02x at %04x' % (o, pc))
+        raise Exception('endless loop')
     def setdir(s, a, v):
         if a == 0x82: s.DPTR = (s.DPTR & 0xFF00) | v
         elif a == 0x83: s.DPTR = (s.DPTR & 0xFF) | (v << 8)
@@ -83,10 +83,10 @@ class CPU:
         raise Exception('dir %x' % a)
 
 class KB:
-    """Simuliert die Firmware-Sicht: Tastenereignis -> Hook -> 'Verarbeitung' (3B3D) aktualisiert Report-Modifikatoren wie die echte Firmware."""
+    """Simulates the firmware's view: key event -> hook -> 'processing' (3B3D) updates the report modifiers like the real firmware."""
     def __init__(s, code, profile=0):
         s.code = code; s.x = bytearray(0x1000); s.fn = False; s.profile = profile; s.log = []
-        for i in range(len(s.x)): s.x[i] = 0xA7   # zufaelliger RAM-Inhalt nach dem Einschalten
+        for i in range(len(s.x)): s.x[i] = 0xA7   # random RAM content after power-on
         s.x[0x575] = 0
         s.x[0xAE8] = profile
     def event(s, k, value, release):
@@ -106,7 +106,7 @@ class KB:
         assert len(cpu.calls) == 1, cpu.calls
         sent, mods_before = cpu.calls[0]
         typ, mods, code = sent[3], sent[1], sent[0]
-        s.log.append((k, 'los' if release else 'drueck', '%08x' % struct.unpack('>I', bytes([typ, sent[2], mods, code]))[0]))
+        s.log.append((k, 'release' if release else 'press', '%08x' % struct.unpack('>I', bytes([typ, sent[2], mods, code]))[0]))
         return '%08x' % struct.unpack('>I', bytes([typ, sent[2], mods, code]))[0]
 
 PAGE = {'shift': 0xE800, 'alt': 0xE400, 'altgr': 0xE000}
@@ -117,98 +117,98 @@ def setshift(img, profile, k, value, layer='shift'):
 ok = True
 def check(name, cond):
     global ok
-    print(('OK   ' if cond else 'FEHL ') + name)
+    print(('OK   ' if cond else 'FAIL ') + name)
     ok &= bool(cond)
 
 LSHIFT = 0x060000E1
 img = bytearray(IMG)
-setshift(img, 0, 30, 0x00000034)    # Mac: Taste 30 mit Shift -> Code 34 ohne Shift
-setshift(img, 0, 40, 0x00000220)    # Mac: Taste 40 mit Shift -> Shift+3 (Eintrag will selbst Shift)
-setshift(img, 1, 30, 0x00000035)    # Win: Taste 30 -> Code 35
-setshift(img, 0, 6, 0x0000003A)     # Mac: Slot-Taste 6 (Typ 02) mit Shift -> F1
+setshift(img, 0, 30, 0x00000034)    # Mac: key 30 with Shift -> code 34 without Shift
+setshift(img, 0, 40, 0x00000220)    # Mac: key 40 with Shift -> Shift+3 (entry wants Shift itself)
+setshift(img, 1, 30, 0x00000035)    # Win: key 30 -> code 35
+setshift(img, 0, 6, 0x0000003A)     # Mac: slot key 6 (type 02) with Shift -> F1
 
-# 1 normale Taste ohne Shift
+# 1 normal key without Shift
 kb = KB(img)
-check('ohne Shift unveraendert', kb.event(30, 0x0000001A, False) == '0000001a' and kb.event(30, 0x0000001A, True) == '0000001a')
-# 2 Shift + Taste 30, Loslassen in Reihenfolge Taste, Shift
+check('without Shift unchanged', kb.event(30, 0x0000001A, False) == '0000001a' and kb.event(30, 0x0000001A, True) == '0000001a')
+# 2 Shift + key 30, release key first, then Shift
 kb = KB(img)
-kb.event(4, LSHIFT, False); check('Shift gedrueckt -> Report Shift', kb.x[0x575] == 0x02)
-r = kb.event(30, 0x0000001A, False); check('Shift-Ebene liefert 34', r == '00000034'); check('Shift fuer die Taste ausgeblendet', kb.x[0x575] == 0x00)
-r = kb.event(30, 0x0000001A, True); check('Loslassen liefert dieselbe 34', r == '00000034')
-# nach Loslassen muss Shift wieder aktiv sein (der Hook ergaenzt nach PROCESS)
-check('Shift danach wieder im Report', kb.x[0x575] == 0x02)
-kb.event(4, LSHIFT, True); check('Shift los -> Report leer', kb.x[0x575] == 0x00)
-# 3 Shift zuerst loslassen, dann Taste -> kein haengendes Shift
+kb.event(4, LSHIFT, False); check('Shift pressed -> report Shift', kb.x[0x575] == 0x02)
+r = kb.event(30, 0x0000001A, False); check('Shift layer gives 34', r == '00000034'); check('Shift hidden for the key', kb.x[0x575] == 0x00)
+r = kb.event(30, 0x0000001A, True); check('release gives the same 34', r == '00000034')
+# after release Shift must be active again (the hook restores it after PROCESS)
+check('Shift back in the report afterwards', kb.x[0x575] == 0x02)
+kb.event(4, LSHIFT, True); check('Shift released -> report empty', kb.x[0x575] == 0x00)
+# 3 release Shift first, then the key -> no stuck Shift
 kb = KB(img)
 kb.event(4, LSHIFT, False); kb.event(30, 0x1A, False); kb.event(4, LSHIFT, True)
-r = kb.event(30, 0x1A, True); check('Shift zuerst los: Taste liefert 34 beim Loslassen', r == '00000034'); check('kein haengendes Shift', kb.x[0x575] == 0)
-# 4 Eintrag mit eigenem Shift
+r = kb.event(30, 0x1A, True); check('Shift released first: key gives 34 on release', r == '00000034'); check('no stuck Shift', kb.x[0x575] == 0)
+# 4 entry with its own Shift
 kb = KB(img)
 kb.event(4, LSHIFT, False); r = kb.event(40, 0x00000005, False)
-check('Eintrag mit Shift: Shift bleibt', r == '00000220' and kb.x[0x575] & 0x02)
-kb.event(40, 0x5, True); kb.event(4, LSHIFT, True); check('danach sauber', kb.x[0x575] == 0)
-# 5 Taste ohne Shift-Eintrag
+check('entry with Shift: Shift stays', r == '00000220' and kb.x[0x575] & 0x02)
+kb.event(40, 0x5, True); kb.event(4, LSHIFT, True); check('clean afterwards', kb.x[0x575] == 0)
+# 5 key without Shift entry
 kb = KB(img)
-kb.event(4, LSHIFT, False); r = kb.event(31, 0x00000016, False); check('ohne Eintrag: normal mit Shift', r == '00000016' and kb.x[0x575] == 0x02)
-# 6 Fn gehalten -> keine Shift-Ebene
+kb.event(4, LSHIFT, False); r = kb.event(31, 0x00000016, False); check('no entry: normal with Shift', r == '00000016' and kb.x[0x575] == 0x02)
+# 6 Fn held -> no Shift layer
 kb = KB(img); kb.fn = True
-kb.event(4, LSHIFT, False); r = kb.event(30, 0x1A, False); check('Fn gehalten: normale Logik', r == '0000001a')
-# 7 Windows-Profil
+kb.event(4, LSHIFT, False); r = kb.event(30, 0x1A, False); check('Fn held: normal logic', r == '0000001a')
+# 7 Windows profile
 kb = KB(img, profile=1)
-kb.event(4, LSHIFT, False); r = kb.event(30, 0x1A, False); check('Windows-Tabelle', r == '00000035')
-# 8 rechte Shift-Taste
+kb.event(4, LSHIFT, False); r = kb.event(30, 0x1A, False); check('Windows table', r == '00000035')
+# 8 right Shift key
 kb = KB(img)
-kb.event(82, 0x060000E5, False); r = kb.event(30, 0x1A, False); check('rechtes Shift', r == '00000034' and kb.x[0x575] == 0)
-kb.event(30, 0x1A, True); check('rechtes Shift wiederhergestellt', kb.x[0x575] == 0x20)
-# 9 Slot-Taste (Typ 02)
+kb.event(82, 0x060000E5, False); r = kb.event(30, 0x1A, False); check('right Shift', r == '00000034' and kb.x[0x575] == 0)
+kb.event(30, 0x1A, True); check('right Shift restored', kb.x[0x575] == 0x20)
+# 9 slot key (type 02)
 kb = KB(img)
-kb.event(4, LSHIFT, False); r = kb.event(6, 0x02000000, False); check('Fn-Slot-Taste mit Shift -> F1', r == '0000003a')
-# 10 Taste >= 128 unveraendert
+kb.event(4, LSHIFT, False); r = kb.event(6, 0x02000000, False); check('Fn slot key with Shift -> F1', r == '0000003a')
+# 10 key >= 128 unchanged
 kb = KB(img)
-kb.event(4, LSHIFT, False); r = kb.event(130, 0x1A, False); check('Index >=128 unveraendert', r == '0000001a')
-# 11 Profil ungueltig
+kb.event(4, LSHIFT, False); r = kb.event(130, 0x1A, False); check('index >=128 unchanged', r == '0000001a')
+# 11 invalid profile
 kb = KB(img, profile=2)
-kb.event(4, LSHIFT, False); r = kb.event(30, 0x1A, False); check('Profil 2 (unbekannt) unveraendert', r == '0000001a')
-# 12 leere Tabelle (Auslieferungszustand) -> alles wie bisher
+kb.event(4, LSHIFT, False); r = kb.event(30, 0x1A, False); check('profile 2 (unknown) unchanged', r == '0000001a')
+# 12 empty table (as installed) -> everything as before
 kb = KB(IMG)
-kb.event(4, LSHIFT, False); r = kb.event(30, 0x1A, False); check('leere Tabelle: wie Original', r == '0000001a' and kb.x[0x575] == 0x02)
-# 13 zwei Shift-Tasten gleichzeitig, Shift erst nach beiden
+kb.event(4, LSHIFT, False); r = kb.event(30, 0x1A, False); check('empty table: like original', r == '0000001a' and kb.x[0x575] == 0x02)
+# 13 two Shift-layer keys at once, Shift returns only after both
 kb = KB(img)
 kb.event(4, LSHIFT, False); kb.event(30, 0x1A, False); kb.event(6, 0x02000000, False)
-kb.event(30, 0x1A, True); check('eine von zwei los: Shift bleibt ausgeblendet', kb.x[0x575] == 0)
-kb.event(6, 0x02000000, True); check('beide los: Shift wieder da', kb.x[0x575] == 0x02)
-# ---------- Alt und AltGr ----------
+kb.event(30, 0x1A, True); check('one of two released: Shift stays hidden', kb.x[0x575] == 0)
+kb.event(6, 0x02000000, True); check('both released: Shift is back', kb.x[0x575] == 0x02)
+# ---------- Alt and AltGr ----------
 LALT, RALT, RSHIFT = 0x060000E2, 0x060000E6, 0x060000E5
-setshift(img, 0, 30, 0x00000036, 'alt')      # Alt + Taste 30 -> Code 36
-setshift(img, 0, 30, 0x00000037, 'altgr')    # AltGr + Taste 30 -> Code 37
-setshift(img, 0, 50, 0x00004014, 'altgr')    # AltGr + Taste 50 -> AltGr+Q (behaelt AltGr)
-setshift(img, 1, 30, 0x00000038, 'alt')      # Windows-Profil
+setshift(img, 0, 30, 0x00000036, 'alt')      # Alt + key 30 -> code 36
+setshift(img, 0, 30, 0x00000037, 'altgr')    # AltGr + key 30 -> code 37
+setshift(img, 0, 50, 0x00004014, 'altgr')    # AltGr + key 50 -> AltGr+Q (keeps AltGr)
+setshift(img, 1, 30, 0x00000038, 'alt')      # Windows profile
 kb = KB(img)
-kb.event(11, LALT, False); check('Alt gedrueckt -> Report Alt', kb.x[0x575] == 0x04)
-r = kb.event(30, 0x1A, False); check('Alt-Ebene liefert 36', r == '00000036' and kb.x[0x575] == 0)
-r = kb.event(30, 0x1A, True); check('Alt-Ebene Loslassen 36', r == '00000036' and kb.x[0x575] == 0x04)
-kb.event(11, LALT, True); check('Alt los -> leer', kb.x[0x575] == 0)
+kb.event(11, LALT, False); check('Alt pressed -> report Alt', kb.x[0x575] == 0x04)
+r = kb.event(30, 0x1A, False); check('Alt layer gives 36', r == '00000036' and kb.x[0x575] == 0)
+r = kb.event(30, 0x1A, True); check('Alt layer release 36', r == '00000036' and kb.x[0x575] == 0x04)
+kb.event(11, LALT, True); check('Alt released -> empty', kb.x[0x575] == 0)
 kb = KB(img)
-kb.event(53, RALT, False); r = kb.event(30, 0x1A, False); check('AltGr-Ebene liefert 37', r == '00000037' and kb.x[0x575] == 0)
-kb.event(53, RALT, True); r = kb.event(30, 0x1A, True); check('AltGr zuerst los: Loslassen 37, nichts haengt', r == '00000037' and kb.x[0x575] == 0)
+kb.event(53, RALT, False); r = kb.event(30, 0x1A, False); check('AltGr layer gives 37', r == '00000037' and kb.x[0x575] == 0)
+kb.event(53, RALT, True); r = kb.event(30, 0x1A, True); check('AltGr released first: release 37, nothing stuck', r == '00000037' and kb.x[0x575] == 0)
 kb = KB(img)
-kb.event(53, RALT, False); r = kb.event(50, 0x14, False); check('AltGr-Eintrag mit AltGr behaelt AltGr', r == '00004014' and kb.x[0x575] == 0x40)
-kb.event(50, 0x14, True); kb.event(53, RALT, True); check('danach sauber (AltGr)', kb.x[0x575] == 0)
+kb.event(53, RALT, False); r = kb.event(50, 0x14, False); check('AltGr entry with AltGr keeps AltGr', r == '00004014' and kb.x[0x575] == 0x40)
+kb.event(50, 0x14, True); kb.event(53, RALT, True); check('clean afterwards (AltGr)', kb.x[0x575] == 0)
 kb = KB(img)
-kb.event(53, RALT, False); r = kb.event(31, 0x16, False); check('AltGr ohne Eintrag: normal mit AltGr', r == '00000016' and kb.x[0x575] == 0x40)
+kb.event(53, RALT, False); r = kb.event(31, 0x16, False); check('AltGr without entry: normal with AltGr', r == '00000016' and kb.x[0x575] == 0x40)
 kb = KB(img)
 kb.event(4, LSHIFT, False); kb.event(53, RALT, False); r = kb.event(30, 0x1A, False)
-check('Shift+AltGr: AltGr hat Vorrang, Shift bleibt', r == '00000037' and kb.x[0x575] == 0x02)
-kb.event(30, 0x1A, True); check('Shift+AltGr: nach Loslassen beide wieder da', kb.x[0x575] == 0x42)
+check('Shift+AltGr: AltGr wins, Shift stays', r == '00000037' and kb.x[0x575] == 0x02)
+kb.event(30, 0x1A, True); check('Shift+AltGr: both back after release', kb.x[0x575] == 0x42)
 kb = KB(img)
-kb.event(11, LALT, False); kb.event(4, LSHIFT, False); r = kb.event(30, 0x1A, False); check('Alt vor Shift', r == '00000036' and kb.x[0x575] == 0x02)
+kb.event(11, LALT, False); kb.event(4, LSHIFT, False); r = kb.event(30, 0x1A, False); check('Alt before Shift', r == '00000036' and kb.x[0x575] == 0x02)
 kb = KB(img); kb.fn = True
-kb.event(53, RALT, False); r = kb.event(30, 0x1A, False); check('Fn hat Vorrang vor AltGr', r == '0000001a')
+kb.event(53, RALT, False); r = kb.event(30, 0x1A, False); check('Fn wins over AltGr', r == '0000001a')
 kb = KB(img, profile=1)
-kb.event(11, LALT, False); r = kb.event(30, 0x1A, False); check('Alt-Ebene Windows-Tabelle', r == '00000038')
-kb = KB(img)   # Taste mit Shift gedrueckt, Alt dazu, dann los: Loslassen aus der Shift-Tabelle
+kb.event(11, LALT, False); r = kb.event(30, 0x1A, False); check('Alt layer Windows table', r == '00000038')
+kb = KB(img)   # key pressed with Shift, then Alt added, then released: release comes from the Shift table
 kb.event(4, LSHIFT, False); kb.event(30, 0x1A, False); kb.event(11, LALT, False); r = kb.event(30, 0x1A, True)
-check('Loslassen aus der Ebene des Drueckens', r == '00000034')
-kb = KB(img)   # Ebenen-Taste gedrueckt, Fn gedrueckt, Taste los
-kb.event(4, LSHIFT, False); kb.event(30, 0x1A, False); kb.fn = True; r = kb.event(30, 0x1A, True); check('Fn waehrend gehalten: Loslassen bleibt passend', r == '00000034')
-print('ALLE TESTS OK' if ok else 'FEHLER')
+check('release from the layer of the press', r == '00000034')
+kb = KB(img)   # layer key pressed, Fn pressed, key released
+kb.event(4, LSHIFT, False); kb.event(30, 0x1A, False); kb.fn = True; r = kb.event(30, 0x1A, True); check('Fn pressed while held: release still matches', r == '00000034')
+print('ALL TESTS OK' if ok else 'FAILED')

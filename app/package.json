@@ -1,7 +1,7 @@
 {
   "name": "air96-studio",
-  "version": "1.6.1",
-  "description": "Tastenbelegung und Licht der NuPhy Air96 V1",
+  "version": "1.6.2",
+  "description": "Key mapping, layers, lights and custom firmware for the NuPhy Air96 V1",
   "main": "main.js",
   "scripts": {
     "start": "electron .",

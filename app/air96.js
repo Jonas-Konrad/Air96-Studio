@@ -1,45 +1,45 @@
 'use strict';
-// USB-Protokoll der NuPhy Air96 V1 (VID 05AC / PID 024F, "BY Tech", Firmware 1.07).
-// Alles wird im Flash der Tastatur gespeichert und gilt an jedem Rechner.
+// USB protocol of the NuPhy Air96 V1 (VID 05AC / PID 024F, "BY Tech", firmware 1.07).
+// Everything is stored in the keyboard's flash and works on any computer.
 const HID = require('node-hid'), T = require('./ui/i18n');
 const VID = 0x05ac, PID = 0x024f, NAME = /air96/i;
 
-const CMD = { // Lesen = Report 5 + Befehl|0x80, Schreiben = Report 6 + Befehl
+const CMD = { // read = report 5 + command|0x80, write = report 6 + command
   config: { cmd: 0x03, addr: 0xb6, size: 254 },
   palette: { cmd: 0x08, addr: 0xb8, size: 1024 },
   keymapMac: { cmd: 0x04, addr: 0xd4, size: 1024 },
   keymapWin: { cmd: 0x04, addr: 0xd8, size: 1024 },
   keycolorsA: { cmd: 0x09, addr: 0xbc, size: 1024 },
   keycolorsB: { cmd: 0x09, addr: 0xc0, size: 1024 },
-  // nur mit erweiterter Firmware (siehe firmware/): Makroseiten als Ebenen-Tabellen
+  // only with the custom firmware (see firmware/): macro pages used as layer tables
   shift: { cmd: 0x05, addr: 0xe8, size: 1024 },
   alt: { cmd: 0x05, addr: 0xe4, size: 1024 },
   altgr: { cmd: 0x05, addr: 0xe0, size: 1024 },
 };
 const LAYERS = ['shift', 'alt', 'altgr'];
 const BLOCKS = Object.keys(CMD).filter(n => !LAYERS.includes(n));
-// Erkennung der erweiterten Firmware: Einhängepunkt 0x67D9 = LCALL D180 und Anfang des Patch-Codes bei 0xD180
+// Detecting the custom firmware: hook 0x67D9 = LCALL D180 and the start of the patch code at 0xD180
 const SHIFT_HOOK = [0x12, 0xd1, 0x80], SIGS = { 1: Buffer.from('900d91e0645a7008900d92e064c36014', 'hex'), 2: Buffer.from('900db5e0645a7008900db6e064c46014', 'hex') };
 const LAYERS_OF = { 0: [], 1: ['shift'], 2: LAYERS };
-const SHIFT_KEYS = 128; // Mac: Bytes 0-511, Windows: 512-1023, je 4 Byte wie die Belegung
+const SHIFT_KEYS = 128; // Mac: bytes 0-511, Windows: 512-1023, 4 bytes each like the keymap
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-// Aufbau "config": 8 Byte global, danach je 123 Byte Profil 0 (Mac) und Profil 1 (Windows)
+// Layout of "config": 8 global bytes, then 123 bytes each for profile 0 (Mac) and profile 1 (Windows)
 const PROFILE_SIZE = 123;
 const profileBase = p => 8 + p * PROFILE_SIZE;
 const F = { customFlag: 4, effect: 5, customGroup: 6, sideEffect: 14, sideColor: 15, sideBrightness: 18, sideSpeed: 19, effects: 22 };
-const MAX_HW_EFFECT = 29; // so viele Paare (Farbe, Tempo/Helligkeit) liegen im Profil
+const MAX_HW_EFFECT = 29; // number of (color, speed/brightness) pairs stored in a profile
 const GROUP_BASE = 0x20, GROUPS = 5, GROUP_SIZE = 378, CHANNEL = 126;
 const paletteOffset = (p, hw, slot) => p * 504 + hw * 21 + slot * 3;
 
 function validate(name, data) {
-  if (data.length !== CMD[name].size) return T('falsche Länge');
+  if (data.length !== CMD[name].size) return T('wrong length');
   if (name === 'config') {
-    for (const o of [6, 8 + 121, 8 + PROFILE_SIZE + 121]) if (data[o] !== 0x5a || data[o + 1] !== 0xa5) return T('Prüfmarke fehlt');
+    for (const o of [6, 8 + 121, 8 + PROFILE_SIZE + 121]) if (data[o] !== 0x5a || data[o + 1] !== 0xa5) return T('check mark missing');
   }
   if (name.startsWith('keymap')) {
     let n = 0; for (let i = 0; i < 132; i++) if (data.readUInt32BE(i * 4)) n++;
-    if (n < 60) return T('Belegung fast leer');
+    if (n < 60) return T('assignments almost empty');
   }
   return null;
 }
@@ -47,9 +47,9 @@ function validate(name, data) {
 function find() {
   const all = HID.devices().filter(d => d.vendorId === VID && d.productId === PID);
   const ours = all.filter(d => NAME.test(d.product || ''));
-  if (!ours.length) return { found: false, other: all.length ? (all[0].product || T('unbekannte Tastatur')) : null };
+  if (!ours.length) return { found: false, other: all.length ? (all[0].product || T('unknown keyboard')) : null };
   const vendor = ours.filter(d => d.usagePage === 0xff00);
-  // Windows legt je Report-Sammlung ein eigenes Gerät an (Col05 = Befehle, Col06 = Daten)
+  // Windows creates one device per report collection (Col05 = commands, Col06 = data)
   const col = n => vendor.find(d => new RegExp('col0?' + n + '(?![0-9])', 'i').test(d.path));
   const win = process.platform === 'win32';
   const request = win ? col(5) : vendor[0], data = win ? col(6) : vendor[0];
@@ -61,16 +61,16 @@ class Air96 {
   constructor() { this.queue = Promise.resolve(); }
   info() { return find(); }
 
-  // Immer nur ein Vorgang gleichzeitig
+  // Only one operation at a time
   run(fn) {
     const p = this.queue.then(async () => {
       const dev = find();
-      if (!dev.found) throw new Error(T('Keine Air96 per USB-Kabel gefunden.'));
+      if (!dev.found) throw new Error(T('No Air96 found over USB cable.'));
       let req, dat;
       try {
         req = new HID.HID(dev.request, { nonExclusive: true });
         dat = dev.data === dev.request ? req : new HID.HID(dev.data, { nonExclusive: true });
-      } catch (e) { if (req) req.close(); throw Object.assign(new Error(T('Tastatur lässt sich nicht öffnen: {0}', e.message)), { code: 'ZUGRIFF' }); }
+      } catch (e) { if (req) req.close(); throw Object.assign(new Error(T('Cannot open keyboard: {0}', e.message)), { code: 'ACCESS' }); }
       try { return await fn({ req, dat }); } finally { if (dat !== req) dat.close(); req.close(); }
     });
     this.queue = p.catch(() => {});
@@ -82,12 +82,12 @@ class Air96 {
     h.req.sendFeatureReport([5, c.cmd | 0x80, c.addr, 0, 0, 0]);
     await sleep(20);
     const r = Buffer.from(h.dat.getFeatureReport(6, 1032));
-    // Adresse mitprüfen, sonst verwechselt ein gleichzeitig zugreifendes Programm Mac- und Windows-Belegung (Licht-Blöcke melden 0)
+    // Check the address too, otherwise another program accessing the keyboard at the same time can mix up the Mac and Windows keymaps (light blocks report 0)
     const wantAddr = name === 'config' || name.startsWith('keymap') ? c.addr : 0;
-    if (r[0] !== 6 || r[1] !== (c.cmd | 0x80) || r[2] !== wantAddr) throw new Error(T('unerwartete Antwort'));
+    if (r[0] !== 6 || r[1] !== (c.cmd | 0x80) || r[2] !== wantAddr) throw new Error(T('unexpected response'));
     return Buffer.from(r.subarray(8, 8 + c.size));
   }
-  // Beim Speichern liefert die Tastatur kurz halbe Daten: erst zwei gleiche, gültige Antworten zählen.
+  // While saving, the keyboard briefly returns partial data: only two identical, valid answers count.
   async _read(h, name) {
     let prev = null, why = '';
     for (let i = 0; i < 14; i++) {
@@ -99,16 +99,16 @@ class Air96 {
       } catch (e) { why = e.message; prev = null; }
       await sleep(i < 4 ? 40 : 150);
     }
-    throw new Error(T('Lesen fehlgeschlagen ({0}: {1})', name, why || T('Daten nicht stabil')));
+    throw new Error(T('Reading failed ({0}: {1})', name, why || T('data not stable')));
   }
-  async _code(h, page) { // liest 1 KB Firmware ab page*256 (nur lesend)
+  async _code(h, page) { // reads 1 KB of firmware from page*256 (read only)
     h.req.sendFeatureReport([5, 0x84, page, 0, 0, 0]);
     await sleep(20);
     const r = Buffer.from(h.dat.getFeatureReport(6, 1032));
-    if (r[0] !== 6 || r[1] !== 0x84 || r[2] !== page) throw new Error(T('unerwartete Antwort'));
+    if (r[0] !== 6 || r[1] !== 0x84 || r[2] !== page) throw new Error(T('unexpected response'));
     return r.subarray(8, 1032);
   }
-  async _patch(h) { // 0 = Original, 1 = nur Shift, 2 = Shift, Alt, AltGr
+  async _patch(h) { // 0 = original, 1 = Shift only, 2 = Shift, Alt, AltGr
     for (let i = 0; i < 3; i++) {
       try {
         const a = await this._code(h, 0x67), b = await this._code(h, 0xd1);
@@ -121,7 +121,7 @@ class Air96 {
   }
   async _write(h, name, data) {
     const bad = validate(name, data);
-    if (bad) throw new Error(T('Schreiben abgebrochen ({0}: {1})', name, bad));
+    if (bad) throw new Error(T('Writing cancelled ({0}: {1})', name, bad));
     const c = CMD[name];
     const out = Buffer.alloc(1032);
     out[0] = 6; out[1] = c.cmd; out[2] = c.addr;
@@ -133,20 +133,20 @@ class Air96 {
       await sleep(250);
       const back = await this._read(h, name);
       if (back.equals(data)) return;
-      last = T('Rücklesen weicht ab');
+      last = T('read-back differs');
     }
-    throw new Error(T('Schreiben fehlgeschlagen ({0}: {1})', name, last));
+    throw new Error(T('Writing failed ({0}: {1})', name, last));
   }
 
   readAll() {
     return this.run(async h => { const o = {}; for (const n of BLOCKS) o[n] = await this._read(h, n); o.patch = await this._patch(h); for (const n of LAYERS_OF[o.patch]) o[n] = await this._read(h, n); return o; });
   }
-  // Schreibt nur Blöcke, die sich wirklich unterscheiden; liefert deren Namen
+  // Writes only blocks that actually differ; returns their names
   writeBlocks(blocks) {
     return this.run(async h => {
       const done = [];
       const have = LAYERS_OF[await this._patch(h)];
-      for (const n of LAYERS) if (blocks[n] && !have.includes(n)) throw new Error(T('Die Firmware der Tastatur kennt diese Ebene nicht. Es wurde nichts geschrieben.'));
+      for (const n of LAYERS) if (blocks[n] && !have.includes(n)) throw new Error(T('The keyboard firmware does not know this layer. Nothing was written.'));
       for (const n of [...BLOCKS, ...LAYERS]) {
         if (!blocks[n]) continue;
         const cur = await this._read(h, n);
@@ -156,7 +156,7 @@ class Air96 {
       return done;
     });
   }
-  // Ändert Licht-Einstellungen auf Basis des aktuellen Stands der Tastatur
+  // Changes light settings based on the keyboard's current state
   setLight(p, s) {
     return this.run(async h => {
       if (s.keyColors || s.paletteColor) {
@@ -194,25 +194,25 @@ function decodeConfig(c) {
   };
   return { active: c[0] === 1 ? 1 : 0, profiles: [prof(0), prof(1)] };
 }
-const int = (v, min, max, what) => { if (!Number.isInteger(v) || v < min || v > max) throw new Error(T('Ungültiger Wert: {0}', T(what))); return v; };
+const int = (v, min, max, what) => { if (!Number.isInteger(v) || v < min || v > max) throw new Error(T('Invalid value: {0}', T(what))); return v; };
 
 function encodeLight(cfg, p, s) {
-  const c = Buffer.from(cfg), b = profileBase(int(p, 0, 1, 'Profil'));
+  const c = Buffer.from(cfg), b = profileBase(int(p, 0, 1, 'profile'));
   if (s.custom !== undefined) c[b + F.customFlag] = s.custom ? 1 : 0;
-  if (s.group !== undefined) c[b + F.customGroup] = GROUP_BASE + int(s.group, 0, GROUPS - 1, 'Farbsatz');
-  if (s.effect !== undefined) c[b + F.effect] = int(s.effect, 0, MAX_HW_EFFECT, 'Effekt');
+  if (s.group !== undefined) c[b + F.customGroup] = GROUP_BASE + int(s.group, 0, GROUPS - 1, 'Color set');
+  if (s.effect !== undefined) c[b + F.effect] = int(s.effect, 0, MAX_HW_EFFECT, 'Effect');
   if (s.params) {
-    const o = b + F.effects + (int(s.params.effect, 1, MAX_HW_EFFECT, 'Effekt') - 1) * 2, q = s.params;
-    if (q.color !== undefined) c[o] = (c[o] & 0xf0) | int(q.color, 0, 7, 'Farbe');
-    if (q.speed !== undefined) c[o + 1] = (c[o + 1] & 0x0f) | (int(q.speed, 0, 4, 'Tempo') << 4);
-    if (q.brightness !== undefined) c[o + 1] = (c[o + 1] & 0xf0) | int(q.brightness, 0, 4, 'Helligkeit');
+    const o = b + F.effects + (int(s.params.effect, 1, MAX_HW_EFFECT, 'Effect') - 1) * 2, q = s.params;
+    if (q.color !== undefined) c[o] = (c[o] & 0xf0) | int(q.color, 0, 7, 'Color');
+    if (q.speed !== undefined) c[o + 1] = (c[o + 1] & 0x0f) | (int(q.speed, 0, 4, 'Speed') << 4);
+    if (q.brightness !== undefined) c[o + 1] = (c[o + 1] & 0xf0) | int(q.brightness, 0, 4, 'Brightness');
   }
   if (s.side) {
     const q = s.side;
-    if (q.effect !== undefined) c[b + F.sideEffect] = int(q.effect, 0, 5, 'Streifen-Effekt');
-    if (q.color !== undefined) c[b + F.sideColor] = int(q.color, 0, 6, 'Streifen-Farbe');
-    if (q.brightness !== undefined) c[b + F.sideBrightness] = int(q.brightness, 0, 5, 'Streifen-Helligkeit');
-    if (q.speed !== undefined) c[b + F.sideSpeed] = int(q.speed, 0, 5, 'Streifen-Tempo');
+    if (q.effect !== undefined) c[b + F.sideEffect] = int(q.effect, 0, 5, 'side light effect');
+    if (q.color !== undefined) c[b + F.sideColor] = int(q.color, 0, 6, 'side light color');
+    if (q.brightness !== undefined) c[b + F.sideBrightness] = int(q.brightness, 0, 5, 'side light brightness');
+    if (q.speed !== undefined) c[b + F.sideSpeed] = int(q.speed, 0, 5, 'side light speed');
   }
   return c;
 }
@@ -223,12 +223,12 @@ function decodeKeyColors(buf) {
   return Array.from({ length: GROUPS }, (_, g) => Array.from({ length: CHANNEL }, (_, i) => [0, 1, 2].map(c => buf[g * GROUP_SIZE + c * CHANNEL + i])));
 }
 function encodeKeyColors(buf, g, colors) {
-  const n = Buffer.from(buf); int(g, 0, GROUPS - 1, 'Farbsatz');
-  for (const [led, rgb] of Object.entries(colors)) { int(+led, 0, CHANNEL - 1, 'LED'); rgb.forEach((v, c) => { n[g * GROUP_SIZE + c * CHANNEL + +led] = int(v, 0, 255, 'Farbwert'); }); }
+  const n = Buffer.from(buf); int(g, 0, GROUPS - 1, 'Color set');
+  for (const [led, rgb] of Object.entries(colors)) { int(+led, 0, CHANNEL - 1, 'LED'); rgb.forEach((v, c) => { n[g * GROUP_SIZE + c * CHANNEL + +led] = int(v, 0, 255, 'color value'); }); }
   return n;
 }
-const decodeShift = b => [0, 1].map(p => Array.from({ length: SHIFT_KEYS }, (_, i) => b.readUInt32BE((p * SHIFT_KEYS + i) * 4))); // gilt für alle Ebenen-Tabellen
-const encodeShift = t => { const b = Buffer.alloc(1024); t.forEach((a, p) => { if (a.length !== SHIFT_KEYS) throw new Error(T('Ungültige Belegung.')); a.forEach((v, i) => b.writeUInt32BE(v >>> 0, (p * SHIFT_KEYS + i) * 4)); }); return b; };
+const decodeShift = b => [0, 1].map(p => Array.from({ length: SHIFT_KEYS }, (_, i) => b.readUInt32BE((p * SHIFT_KEYS + i) * 4))); // used for all layer tables
+const encodeShift = t => { const b = Buffer.alloc(1024); t.forEach((a, p) => { if (a.length !== SHIFT_KEYS) throw new Error(T('Invalid assignment.')); a.forEach((v, i) => b.writeUInt32BE(v >>> 0, (p * SHIFT_KEYS + i) * 4)); }); return b; };
 const decodeKeymap = b => Array.from({ length: 256 }, (_, i) => b.readUInt32BE(i * 4));
 const encodeKeymap = a => { const b = Buffer.alloc(1024); a.forEach((v, i) => b.writeUInt32BE(v >>> 0, i * 4)); return b; };
 

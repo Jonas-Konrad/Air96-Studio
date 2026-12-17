@@ -1,11 +1,13 @@
 node_modules/
-fertig/
+dist/
 *.zip
 *.log
-entwicklung/*.png
+dev/*.png
 .DS_Store
 .claude/
 *.dmg
-sicherung/
+originals/*.hex
 firmware/*.hex
 firmware/*.bin
+fertig/
+__pycache__/
