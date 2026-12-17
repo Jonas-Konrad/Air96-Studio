@@ -1,5 +1,5 @@
 // Prüft die Umrechnungen ohne Tastatur (npm test)
-const assert = require('assert'), fs = require('fs'), vm = require('vm'), L = require('./air96'), K = require('./ui/keys');
+const ISP = require('./isp'), assert = require('assert'), fs = require('fs'), vm = require('vm'), L = require('./air96'), K = require('./ui/keys');
 const ctx = { window: {} }; vm.runInNewContext(fs.readFileSync(__dirname + '/ui/data.js', 'utf8'), ctx);
 const { LAYOUT, FACTORY } = JSON.parse(JSON.stringify(ctx.window));
 assert.equal(LAYOUT.length, 100);
@@ -24,7 +24,7 @@ assert.ok(L.validate('config', Buffer.alloc(254))); assert.ok(L.validate('keymap
 const kc = L.encodeKeyColors(Buffer.alloc(2048), 4, { 122: [1, 2, 3] }); assert.deepEqual(L.decodeKeyColors(kc)[4][122], [1, 2, 3]);
 for (const mac of [true, false]) for (const de of [true, false]) for (const g of K.groups(mac, de)) for (const [n, v] of g.items) assert.ok(n && Number.isInteger(v) && !/NaN|undefined/.test(n) && (v & 0xff || v === 0 || v >>> 24), g.id + n);
 // Übersetzung: jeder Text hat eine englische Fassung, Platzhalter stimmen, beide Sprachen bieten dieselben Codes
-const T = require('./ui/i18n'), src = ['main.js', 'air96.js', 'ui/app.js', 'ui/keys.js'].map(f => fs.readFileSync(__dirname + '/' + f, 'utf8')).join('\n'), html = fs.readFileSync(__dirname + '/ui/index.html', 'utf8');
+const T = require('./ui/i18n'), src = ['main.js', 'air96.js', 'isp.js', 'ui/app.js', 'ui/keys.js'].map(f => fs.readFileSync(__dirname + '/' + f, 'utf8')).join('\n'), html = fs.readFileSync(__dirname + '/ui/index.html', 'utf8');
 const used = [...src.matchAll(/\bT\('([^']+)'/g)].concat([...html.matchAll(/data-[ia]="([^"]+)"/g)]).map(m => m[1]).filter(s => !['Tastatur'].includes(s));
 for (const s of used) assert.ok(Object.hasOwn(T.EN, s), 'Übersetzung fehlt: ' + s);
 for (const [de, en] of Object.entries(T.EN)) assert.deepEqual(de.match(/\{\d\}/g), en.match(/\{\d\}/g), de);
@@ -49,4 +49,19 @@ for (const [c, v] of dw) assert.equal(K.label(v, false, true), c); for (const [c
 assert.equal(new Set(dw.map(i => i[1])).size, dw.length); assert.equal(new Set(dm.map(i => i[1])).size, dm.length);
 assert.equal(K.label(0x00000514, false, true), '@'); assert.equal(K.label(0x00000514, false, false), 'ä');
 assert.equal(new Set(win.map(i => i[1])).size, win.length);
+// Shift-Ebene: Tabelle Mac 0-511 / Windows 512-1023, je 128 Einträge; gehört nicht zu den normalen Blöcken
+assert.ok(L.LAYERS.every(n => !L.BLOCKS.includes(n) && L.CMD[n].cmd === 0x05)); assert.deepEqual(L.LAYERS.map(n => L.CMD[n].addr), [0xe8, 0xe4, 0xe0]);
+assert.deepEqual(L.LAYERS.map(n => L.CMD[n].addr), ISP.TABLE_PAGES.layers.slice().reverse());
+const st = [Array.from({ length: 128 }, (_, i) => i === 9 ? 0x1e : 0), Array.from({ length: 128 }, (_, i) => i === 8 ? 0x0220 : i)];
+const sb = L.encodeShift(st); assert.equal(sb.length, 1024); assert.deepEqual(L.decodeShift(sb), st);
+assert.equal(sb.readUInt32BE(9 * 4), 0x1e); assert.equal(sb.readUInt32BE(512 + 8 * 4), 0x0220);
+assert.throws(() => L.encodeShift([[1], []]));
+assert.ok(LAYOUT.every(k => k[5] < L.SHIFT_KEYS), 'Tastenindex passt nicht in die Shift-Tabelle');
+// Installer: eingebauter Patch = firmware/patch.py, Prüfung lehnt Fremdes ab
+try {
+  const py = require('child_process').execFileSync('python3', ['-I', '-c', 'import sys; sys.path.insert(0, sys.argv[1]); import patch; print(patch.CODE.hex(), patch.HOOK)', __dirname + '/../firmware'], { encoding: 'utf8' }).trim().split(' ');
+  assert.equal(py[0], ISP.CODE.toString('hex')); assert.equal(+py[1], ISP.CODE_AT);
+} catch (e) { if (e.code !== 'ENOENT') throw e; console.log('(python3 fehlt, Patch-Vergleich übersprungen)'); }
+assert.equal(ISP.identify(Buffer.alloc(0x10000)).ok, false); assert.equal(ISP.identify(Buffer.alloc(10)).ok, false);
+assert.throws(() => ISP.build(Buffer.alloc(0x10000), 'shift'));
 console.log('Alle Prüfungen bestanden');

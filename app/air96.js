@@ -11,8 +11,17 @@ const CMD = { // Lesen = Report 5 + Befehl|0x80, Schreiben = Report 6 + Befehl
   keymapWin: { cmd: 0x04, addr: 0xd8, size: 1024 },
   keycolorsA: { cmd: 0x09, addr: 0xbc, size: 1024 },
   keycolorsB: { cmd: 0x09, addr: 0xc0, size: 1024 },
+  // nur mit erweiterter Firmware (siehe firmware/): Makroseiten als Ebenen-Tabellen
+  shift: { cmd: 0x05, addr: 0xe8, size: 1024 },
+  alt: { cmd: 0x05, addr: 0xe4, size: 1024 },
+  altgr: { cmd: 0x05, addr: 0xe0, size: 1024 },
 };
-const BLOCKS = Object.keys(CMD);
+const LAYERS = ['shift', 'alt', 'altgr'];
+const BLOCKS = Object.keys(CMD).filter(n => !LAYERS.includes(n));
+// Erkennung der erweiterten Firmware: Einhängepunkt 0x67D9 = LCALL D180 und Anfang des Patch-Codes bei 0xD180
+const SHIFT_HOOK = [0x12, 0xd1, 0x80], SIGS = { 1: Buffer.from('900d91e0645a7008900d92e064c36014', 'hex'), 2: Buffer.from('900db5e0645a7008900db6e064c46014', 'hex') };
+const LAYERS_OF = { 0: [], 1: ['shift'], 2: LAYERS };
+const SHIFT_KEYS = 128; // Mac: Bytes 0-511, Windows: 512-1023, je 4 Byte wie die Belegung
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // Aufbau "config": 8 Byte global, danach je 123 Byte Profil 0 (Mac) und Profil 1 (Windows)
@@ -92,6 +101,24 @@ class Air96 {
     }
     throw new Error(T('Lesen fehlgeschlagen ({0}: {1})', name, why || T('Daten nicht stabil')));
   }
+  async _code(h, page) { // liest 1 KB Firmware ab page*256 (nur lesend)
+    h.req.sendFeatureReport([5, 0x84, page, 0, 0, 0]);
+    await sleep(20);
+    const r = Buffer.from(h.dat.getFeatureReport(6, 1032));
+    if (r[0] !== 6 || r[1] !== 0x84 || r[2] !== page) throw new Error(T('unerwartete Antwort'));
+    return r.subarray(8, 1032);
+  }
+  async _patch(h) { // 0 = Original, 1 = nur Shift, 2 = Shift, Alt, AltGr
+    for (let i = 0; i < 3; i++) {
+      try {
+        const a = await this._code(h, 0x67), b = await this._code(h, 0xd1);
+        if (!a.subarray(0xd9, 0xdc).equals(Buffer.from(SHIFT_HOOK))) return 0;
+        for (const [v, sig] of Object.entries(SIGS)) if (b.subarray(0x80, 0x90).equals(sig)) return +v;
+        return 0;
+      } catch { await sleep(100); }
+    }
+    return 0;
+  }
   async _write(h, name, data) {
     const bad = validate(name, data);
     if (bad) throw new Error(T('Schreiben abgebrochen ({0}: {1})', name, bad));
@@ -112,13 +139,15 @@ class Air96 {
   }
 
   readAll() {
-    return this.run(async h => { const o = {}; for (const n of BLOCKS) o[n] = await this._read(h, n); return o; });
+    return this.run(async h => { const o = {}; for (const n of BLOCKS) o[n] = await this._read(h, n); o.patch = await this._patch(h); for (const n of LAYERS_OF[o.patch]) o[n] = await this._read(h, n); return o; });
   }
   // Schreibt nur Blöcke, die sich wirklich unterscheiden; liefert deren Namen
   writeBlocks(blocks) {
     return this.run(async h => {
       const done = [];
-      for (const n of BLOCKS) {
+      const have = LAYERS_OF[await this._patch(h)];
+      for (const n of LAYERS) if (blocks[n] && !have.includes(n)) throw new Error(T('Die Firmware der Tastatur kennt diese Ebene nicht. Es wurde nichts geschrieben.'));
+      for (const n of [...BLOCKS, ...LAYERS]) {
         if (!blocks[n]) continue;
         const cur = await this._read(h, n);
         if (cur.equals(blocks[n])) continue;
@@ -198,7 +227,9 @@ function encodeKeyColors(buf, g, colors) {
   for (const [led, rgb] of Object.entries(colors)) { int(+led, 0, CHANNEL - 1, 'LED'); rgb.forEach((v, c) => { n[g * GROUP_SIZE + c * CHANNEL + +led] = int(v, 0, 255, 'Farbwert'); }); }
   return n;
 }
+const decodeShift = b => [0, 1].map(p => Array.from({ length: SHIFT_KEYS }, (_, i) => b.readUInt32BE((p * SHIFT_KEYS + i) * 4))); // gilt für alle Ebenen-Tabellen
+const encodeShift = t => { const b = Buffer.alloc(1024); t.forEach((a, p) => { if (a.length !== SHIFT_KEYS) throw new Error(T('Ungültige Belegung.')); a.forEach((v, i) => b.writeUInt32BE(v >>> 0, (p * SHIFT_KEYS + i) * 4)); }); return b; };
 const decodeKeymap = b => Array.from({ length: 256 }, (_, i) => b.readUInt32BE(i * 4));
 const encodeKeymap = a => { const b = Buffer.alloc(1024); a.forEach((v, i) => b.writeUInt32BE(v >>> 0, i * 4)); return b; };
 
-module.exports = { Air96, BLOCKS, CMD, validate, decodeConfig, encodeLight, decodePalette, decodeKeyColors, encodeKeyColors, decodeKeymap, encodeKeymap };
+module.exports = { Air96, BLOCKS, CMD, validate, decodeConfig, encodeLight, decodePalette, decodeKeyColors, encodeKeyColors, decodeKeymap, encodeKeymap, decodeShift, encodeShift, SHIFT_KEYS, LAYERS, LAYERS_OF };
