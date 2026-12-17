@@ -1,0 +1,16 @@
+const fs=require('fs');module.exports=(win,app)=>{const w=win.webContents,J=s=>w.executeJavaScript(s),z=ms=>new Promise(r=>setTimeout(r,ms));w.on('console-message',e=>console.log('console:',e.message));
+const btn=(t,sel='button')=>J(`(()=>{const b=[...document.querySelectorAll('${sel}')].find(b=>b.textContent==='${t}'&&!b.closest('[hidden]'));if(!b)throw new Error('missing: ${t}');b.click()})()`);
+w.once('did-finish-load',async()=>{try{await z(3500);
+await J(`[...document.querySelectorAll('.cap')].find(b=>b.title==='Caps').click()`);await btn('Control');await btn('Del','.items button');
+await J(`[...document.querySelectorAll('.cap')].find(b=>b.title==='J').click()`);await btn('With Fn');await btn('Shortcuts');await btn('Undo');
+console.log(await J(`document.querySelector('#count').textContent`));await btn('Save to keyboard');await z(5000);
+console.log('toast',await J(`document.querySelector('#toast').textContent+' / unsaved '+window.hasUnsaved()`));
+await btn('Side lights');await btn('Running color');await J(`document.querySelector('[data-f=c5]').click()`);await z(2500);
+await btn('Key lights');await btn('Custom color per key');await btn('2');await btn('Color all keys');await z(6000);
+const k=new (require('../app/air96').Air96)();const L=require('../app/air96');const a=await k.readAll();const m=L.decodeKeymap(a.keymapMac);const c=L.decodeConfig(a.config).profiles[0];
+console.log('caps',m[3].toString(16),'J',m[45].toString(16),m[132+37].toString(16),m[180+37].toString(16),JSON.stringify(c.side),c.custom,c.group,c.effect,L.decodeKeyColors(Buffer.concat([a.keycolorsA,a.keycolorsB]))[1].filter(x=>x[0]===255&&x[1]===59).length);
+fs.writeFileSync(__dirname+'/shot_7.png',(await w.capturePage()).toPNG());
+const O=(n,l)=>fs.readFileSync(__dirname+'/../originals/original_'+n+'.bin').subarray(8,8+l);
+console.log('restore',await k.writeBlocks({config:O('cfg_83b6',254),palette:O('led_88b8',1024),keymapMac:O('map_84d4',1024),keymapWin:O('map_84d8',1024),keycolorsA:O('colors_89bc',1024),keycolorsB:O('colors_89c0',1024)}));
+const e=await k.readAll();console.log('original',e.config.equals(O('cfg_83b6',254)),e.keymapMac.equals(O('map_84d4',1024)),e.keymapWin.equals(O('map_84d8',1024)),e.keycolorsA.equals(O('colors_89bc',1024)),e.keycolorsB.equals(O('colors_89c0',1024)));
+}catch(e){console.log('ERROR',e)}app.exit()})};

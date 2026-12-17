@@ -1,4 +1,4 @@
-const HID=require('./app/node_modules/node-hid'),fs=require('fs');
+const HID=require('../app/node_modules/node-hid'),fs=require('fs');
 const p=HID.devices(0x5ac,0x24f).find(d=>d.usagePage==0xff00);const h=new HID.HID(p.path,{nonExclusive:true});
 const log=s=>{fs.appendFileSync(__dirname+'/watch.log',s+'\n')};let prev;const t0=Date.now();log('start');
 setInterval(()=>{try{h.sendFeatureReport([5,0x83,0xb6,0,0,0]);const r=Buffer.from(h.getFeatureReport(6,1032));

@@ -1,45 +1,45 @@
-// Tastencodes: 4 Byte = Typ, (Nutzungsseite hoch), Modifikatoren, Code
+// Key codes: 4 bytes = type, (usage page high), modifiers, code
 (function (root) {
   'use strict';
   const T = root.T || require('./i18n');
   const SLOT_BASE = 132, SLOT_FN = 180, SLOTS = 48, FREE_FROM = 37, FREE_TO = 46;
   const letters = 'abcdefghijklmnopqrstuvwxyz'.split('');
-  const US = { 0x28: 'Enter', 0x29: 'Esc', 0x2a: '⌫', 0x2b: 'Tab', 0x2c: 'Leertaste', 0x2d: '-', 0x2e: '=', 0x2f: '[', 0x30: ']', 0x31: '\\', 0x32: '#', 0x33: ';', 0x34: '\'', 0x35: '`', 0x36: ',', 0x37: '.', 0x38: '/', 0x39: 'Caps Lock',
-    0x46: 'Druck', 0x47: 'Rollen', 0x48: 'Pause', 0x49: 'Einfg', 0x4a: 'Pos1', 0x4b: 'Bild ↑', 0x4c: 'Entf', 0x4d: 'Ende', 0x4e: 'Bild ↓', 0x4f: '→', 0x50: '←', 0x51: '↓', 0x52: '↑',
-    0x53: 'Num', 0x54: 'Num /', 0x55: 'Num *', 0x56: 'Num −', 0x57: 'Num +', 0x58: 'Num Enter', 0x62: 'Num 0', 0x63: 'Num .', 0x64: '< >', 0x65: 'Menü', 0x67: 'Num =', 0x85: 'Num ,', 0x87: 'Intl 1', 0x88: 'Intl 2' };
+  const US = { 0x28: 'Enter', 0x29: 'Esc', 0x2a: '⌫', 0x2b: 'Tab', 0x2c: 'Space', 0x2d: '-', 0x2e: '=', 0x2f: '[', 0x30: ']', 0x31: '\\', 0x32: '#', 0x33: ';', 0x34: '\'', 0x35: '`', 0x36: ',', 0x37: '.', 0x38: '/', 0x39: 'Caps Lock',
+    0x46: 'PrtSc', 0x47: 'ScrLk', 0x48: 'Pause', 0x49: 'Ins', 0x4a: 'Home', 0x4b: 'PgUp', 0x4c: 'Del', 0x4d: 'End', 0x4e: 'PgDn', 0x4f: '→', 0x50: '←', 0x51: '↓', 0x52: '↑',
+    0x53: 'Num', 0x54: 'Num /', 0x55: 'Num *', 0x56: 'Num −', 0x57: 'Num +', 0x58: 'Num Enter', 0x62: 'Num 0', 0x63: 'Num .', 0x64: '< >', 0x65: 'Menu', 0x67: 'Num =', 0x85: 'Num ,', 0x87: 'Intl 1', 0x88: 'Intl 2' };
   letters.forEach((c, i) => { US[4 + i] = c.toUpperCase(); });
   for (let i = 1; i <= 9; i++) { US[0x1d + i] = String(i); US[0x58 + i] = 'Num ' + i; }
   US[0x27] = '0';
   for (let i = 1; i <= 12; i++) { US[0x39 + i] = 'F' + i; US[0x67 + i] = 'F' + (12 + i); }
   const DE = { ...US, 0x1c: 'Z', 0x1d: 'Y', 0x2d: 'ß', 0x2e: '´', 0x2f: 'Ü', 0x30: '+', 0x31: '#', 0x33: 'Ö', 0x34: 'Ä', 0x35: '^', 0x38: '-', 0x63: 'Num ,' };
   const MODS_MAC = { e0: '⌃ Ctrl', e1: '⇧ Shift', e2: '⌥ Option', e3: '⌘ Cmd', e4: '⌃ Ctrl R', e5: '⇧ Shift R', e6: '⌥ Option R', e7: '⌘ Cmd R' };
-  const MODS_WIN = { e0: 'Strg', e1: 'Shift', e2: 'Alt', e3: 'Win', e4: 'Strg R', e5: 'Shift R', e6: 'AltGr', e7: 'Win R' };
-  const COMBO_MAC = ['⌃', '⇧', '⌥', '⌘', '⌃', '⇧', '⌥', '⌘'], COMBO_WIN = ['Strg+', 'Shift+', 'Alt+', 'Win+', 'Strg+', 'Shift+', 'AltGr+', 'Win+'];
-  const MEDIA = { 0xcd: 'Play / Pause', 0xb6: 'Titel zurück', 0xb5: 'Titel vor', 0xb7: 'Stopp', 0xe2: 'Stumm', 0xea: 'Leiser', 0xe9: 'Lauter', 0x6f: 'Bildschirm dunkler', 0x70: 'Bildschirm heller', 0xcf: 'Diktat',
-    0x183: 'Mediaplayer', 0x18a: 'E-Mail', 0x192: 'Rechner', 0x194: 'Dateimanager', 0x221: 'Websuche', 0x223: 'Startseite', 0x224: 'Browser zurück', 0x225: 'Browser vor', 0x227: 'Neu laden', 0x22a: 'Favoriten' };
-  const MOUSE = { 0xf0: 'Linksklick', 0xf1: 'Rechtsklick', 0xf2: 'Mittelklick', 0xf3: 'Maus zurück', 0xf4: 'Maus vor' };
-  const SPECIAL = { 0x20000000: 'Fn', 0x0c000100: 'Licht heller', 0x0c000200: 'Licht dunkler', 0x0b000300: 'Licht Effekt', 0x12000300: 'Licht Farbe', 0x0d000100: 'Licht Tempo +', 0x0d000200: 'Licht Tempo −',
-    0x0e00000c: 'Bluetooth 1', 0x0e00000d: 'Bluetooth 2', 0x0e00000e: 'Bluetooth 3', 0x0e00000f: '2,4 GHz', 0x0e000012: 'Akku anzeigen', 0x0e000013: 'Akku dauerhaft', 0x0e000017: 'Suche (Mac)', 0x0e000001: 'Win-Taste sperren',
-    0x0e000011: 'Intern 11', 0x0e000014: 'Standby aus (mit X)', 0x0e000015: 'Standby an (mit X)', 0x0e000016: 'F-Tasten umschalten (mit X)', 0x0e000018: 'Intern 18' };
+  const MODS_WIN = { e0: 'Ctrl', e1: 'Shift', e2: 'Alt', e3: 'Win', e4: 'Ctrl R', e5: 'Shift R', e6: 'Alt R', e7: 'Win R' };
+  const COMBO_MAC = ['⌃', '⇧', '⌥', '⌘', '⌃', '⇧', '⌥', '⌘'], COMBO_WIN = ['Ctrl+', 'Shift+', 'Alt+', 'Win+', 'Ctrl+', 'Shift+', 'Alt R+', 'Win+'];
+  const MEDIA = { 0xcd: 'Play / Pause', 0xb6: 'Previous track', 0xb5: 'Next track', 0xb7: 'Stop', 0xe2: 'Mute', 0xea: 'Volume down', 0xe9: 'Volume up', 0x6f: 'Screen dimmer', 0x70: 'Screen brighter', 0xcf: 'Dictate',
+    0x183: 'Media player', 0x18a: 'Email', 0x192: 'Calculator', 0x194: 'File manager', 0x221: 'Web search', 0x223: 'Home page', 0x224: 'Browser back', 0x225: 'Browser forward', 0x227: 'Reload', 0x22a: 'Favorites' };
+  const MOUSE = { 0xf0: 'Left click', 0xf1: 'Right click', 0xf2: 'Middle click', 0xf3: 'Mouse back', 0xf4: 'Mouse forward' };
+  const SPECIAL = { 0x20000000: 'Fn', 0x0c000100: 'Light brighter', 0x0c000200: 'Light dimmer', 0x0b000300: 'Light effect', 0x12000300: 'Light color', 0x0d000100: 'Light speed +', 0x0d000200: 'Light speed −',
+    0x0e00000c: 'Bluetooth 1', 0x0e00000d: 'Bluetooth 2', 0x0e00000e: 'Bluetooth 3', 0x0e00000f: '2.4 GHz', 0x0e000012: 'Show battery', 0x0e000013: 'Battery always on', 0x0e000017: 'Search (Mac)', 0x0e000001: 'Lock Win key',
+    0x0e000011: 'Internal 11', 0x0e000014: 'Sleep off (with X)', 0x0e000015: 'Sleep on (with X)', 0x0e000016: 'Toggle F keys (with X)', 0x0e000018: 'Internal 18' };
 
-  // Deutsche Zeichen für das US-Layout: Windows braucht dafür „US-International“ (AltGr), macOS das Layout „US“ oder „ABC“ (Option).
-  // Wert = Typ 0, Modifikatoren, HID-Code. Bits der Modifikatoren: 0x02 Shift, 0x04 Alt/Option, 0x40 AltGr (Alt rechts).
+  // German characters for the US layout: Windows needs "US-International" (AltGr), macOS the "U.S." or "ABC" layout (Option).
+  // Value = type 0, modifiers, HID code. Modifier bits: 0x02 Shift, 0x04 Alt/Option, 0x40 AltGr (right Alt).
   const cmb = (mods, code) => ((mods << 8) | code) >>> 0;
   const GERMAN_WIN = [['ä', cmb(0x40, 0x14)], ['ö', cmb(0x40, 0x13)], ['ü', cmb(0x40, 0x1c)], ['Ä', cmb(0x42, 0x14)], ['Ö', cmb(0x42, 0x13)], ['Ü', cmb(0x42, 0x1c)], ['ß', cmb(0x40, 0x16)],
     ['€', cmb(0x40, 0x22)], ['§', cmb(0x42, 0x16)], ['°', cmb(0x42, 0x33)], ['´', cmb(0x40, 0x34)], ['²', cmb(0x40, 0x1f)], ['³', cmb(0x40, 0x20)], ['µ', cmb(0x40, 0x10)]];
   const GERMAN_MAC = [['ß', cmb(0x04, 0x16)], ['€', cmb(0x06, 0x1f)], ['§', cmb(0x04, 0x23)], ['°', cmb(0x06, 0x25)], ['µ', cmb(0x04, 0x10)]];
-  // Deutsches Layout: Zeichen, die dort Shift, AltGr (Windows) oder Option (macOS) brauchen
+  // German layout: characters that need Shift, AltGr (Windows) or Option (macOS) there
   const SHIFT_DE = [['!', 0x1e], ['"', 0x1f], ['§', 0x20], ['$', 0x21], ['%', 0x22], ['&', 0x23], ['/', 0x24], ['(', 0x25], [')', 0x26], ['=', 0x27], ['?', 0x2d], ['`', 0x2e], ['*', 0x30], ['\'', 0x31], [';', 0x36], [':', 0x37], ['_', 0x38]];
-  const SHIFT_DE_WIN = [['°', 0x35], ['>', 0x64]]; // auf dem Mac liegen ^ und < > auf anderen Codes
+  const SHIFT_DE_WIN = [['°', 0x35], ['>', 0x64]]; // on the Mac, ^ and < > use other codes
   const DE_WIN = [...SHIFT_DE, ...SHIFT_DE_WIN].map(([c, k]) => [c, cmb(0x02, k)]).concat([['@', 0x14], ['€', 0x08], ['{', 0x24], ['[', 0x25], [']', 0x26], ['}', 0x27], ['\\', 0x2d], ['~', 0x30], ['|', 0x64], ['²', 0x1f], ['³', 0x20], ['µ', 0x10]].map(([c, k]) => [c, cmb(0x40, k)]));
   const DE_MAC = SHIFT_DE.map(([c, k]) => [c, cmb(0x02, k)]).concat([['@', 0x0f], ['€', 0x08], ['[', 0x22], [']', 0x23], ['|', 0x24], ['{', 0x25], ['}', 0x26], ['µ', 0x10]].map(([c, k]) => [c, cmb(0x04, k)]), [['\\', cmb(0x06, 0x24)]]);
-  // Strg+Alt wirkt unter Windows wie AltGr, so angelegte Tasten zeigen ebenfalls das Zeichen
+  // Ctrl+Alt acts like AltGr on Windows, keys set up that way show the character too
   const withCtrlAlt = list => Object.fromEntries(list.flatMap(([c, v]) => [[v, c]].concat(v & 0x4000 ? [[((v & ~0x4000) | 0x0500) >>> 0, c]] : [])));
   const GERMAN_LABEL = { win: withCtrlAlt(GERMAN_WIN), mac: Object.fromEntries(GERMAN_MAC.map(([c, v]) => [v, c])), dewin: withCtrlAlt(DE_WIN), demac: Object.fromEntries(DE_MAC.map(([c, v]) => [v, c])) };
   const type = v => v >>> 24;
   function label(v, mac, de) {
     v >>>= 0;
-    if (!v) return T('Keine Funktion');
+    if (!v) return T('No function');
     if (SPECIAL[v]) return T(SPECIAL[v]);
     const extra = GERMAN_LABEL[(de ? 'de' : '') + (mac ? 'mac' : 'win')][v]; if (extra) return extra;
     const code = v & 0xff, mods = (v >>> 8) & 0xff;
@@ -50,11 +50,11 @@
       const c = mac ? COMBO_MAC : COMBO_WIN;
       return c.filter((_, i) => mods >> i & 1).map(x => T(x)).join('') + k;
     }
-    if (type(v) === 4) return MEDIA[v & 0xffff] ? T(MEDIA[v & 0xffff]) : T('Medien {0}', (v & 0xffff).toString(16));
-    if (type(v) === 7) return MOUSE[code] ? T(MOUSE[code]) : T('Maus {0}', code.toString(16));
+    if (type(v) === 4) return MEDIA[v & 0xffff] ? T(MEDIA[v & 0xffff]) : T('Media {0}', (v & 0xffff).toString(16));
+    if (type(v) === 7) return MOUSE[code] ? T(MOUSE[code]) : T('Mouse {0}', code.toString(16));
     return 'Code ' + v.toString(16).padStart(8, '0');
   }
-  // Tasten vom Typ 02 verweisen auf ein Paar aus Normal- und Fn-Belegung
+  // Keys of type 02 refer to a pair of normal and Fn assignments
   function slotOf(map, idx) { const v = map[idx]; const n = v & 0xff; return type(v) === 2 && n < SLOTS ? n : -1; }
   function get(map, idx, layer) {
     const n = slotOf(map, idx);
@@ -67,10 +67,10 @@
     if (n < 0) {
       if (value === null) return m;
       n = freeSlot(m);
-      if (n < 0) throw new Error(T('Alle 10 freien Fn-Plätze sind belegt.'));
+      if (n < 0) throw new Error(T('All 10 free Fn slots are in use.'));
       m[SLOT_BASE + n] = m[idx]; m[idx] = (0x02000000 | n) >>> 0;
     }
-    if (value === null && n >= FREE_FROM && n <= FREE_TO) { // selbst angelegten Platz wieder auflösen
+    if (value === null && n >= FREE_FROM && n <= FREE_TO) { // free a slot we created ourselves
       m[idx] = m[SLOT_BASE + n]; m[SLOT_BASE + n] = 0; m[SLOT_FN + n] = 0; return m;
     }
     m[SLOT_FN + n] = (value || 0) >>> 0;
@@ -84,7 +84,7 @@
     }
     return -1;
   }
-  // Physische Taste -> HID-Code, für "Taste drücken"
+  // Physical key -> HID code, for "Press a key"
   const CODES = { Enter: 0x28, Escape: 0x29, Backspace: 0x2a, Tab: 0x2b, Space: 0x2c, Minus: 0x2d, Equal: 0x2e, BracketLeft: 0x2f, BracketRight: 0x30, Backslash: 0x31, Semicolon: 0x33, Quote: 0x34, Backquote: 0x35, Comma: 0x36, Period: 0x37, Slash: 0x38, CapsLock: 0x39,
     PrintScreen: 0x46, ScrollLock: 0x47, Pause: 0x48, Insert: 0x49, Home: 0x4a, PageUp: 0x4b, Delete: 0x4c, End: 0x4d, PageDown: 0x4e, ArrowRight: 0x4f, ArrowLeft: 0x50, ArrowDown: 0x51, ArrowUp: 0x52,
     NumLock: 0x53, NumpadDivide: 0x54, NumpadMultiply: 0x55, NumpadSubtract: 0x56, NumpadAdd: 0x57, NumpadEnter: 0x58, NumpadDecimal: 0x63, Numpad0: 0x62, Digit0: 0x27, IntlBackslash: 0x64, ContextMenu: 0x65 };
@@ -95,24 +95,24 @@
 
   const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
   function groups(mac, de) {
-    const ch = c => +Object.keys(de ? DE : US).find(k => (de ? DE : US)[k] === c); // Zeichen -> Code im gewählten Layout
+    const ch = c => +Object.keys(de ? DE : US).find(k => (de ? DE : US)[k] === c); // character -> code in the chosen layout
     const combo = (mods, code) => ((mods << 8) | code) >>> 0;
     const main = mac ? 8 : 1;
-    const common = [['Kopieren', combo(main, ch('C'))], ['Einfügen', combo(main, ch('V'))], ['Ausschneiden', combo(main, ch('X'))], ['Rückgängig', combo(main, ch('Z'))], ['Wiederholen', mac ? combo(10, ch('Z')) : combo(1, ch('Y'))], ['Alles markieren', combo(main, ch('A'))], ['Speichern', combo(main, ch('S'))], ['Suchen', combo(main, ch('F'))], ['Drucken', combo(main, ch('P'))], ['Neuer Tab', combo(main, ch('T'))], ['Tab schließen', combo(main, ch('W'))]];
+    const common = [['Copy', combo(main, ch('C'))], ['Paste', combo(main, ch('V'))], ['Cut', combo(main, ch('X'))], ['Undo', combo(main, ch('Z'))], ['Redo', mac ? combo(10, ch('Z')) : combo(1, ch('Y'))], ['Select all', combo(main, ch('A'))], ['Save', combo(main, ch('S'))], ['Find', combo(main, ch('F'))], ['Print', combo(main, ch('P'))], ['New tab', combo(main, ch('T'))], ['Close tab', combo(main, ch('W'))]];
     const sys = mac
-      ? [['Bereich fotografieren', combo(10, ch('4'))], ['Foto in Zwischenablage', combo(11, ch('4'))], ['Aufnahme-Menü', combo(10, ch('5'))], ['Spotlight', combo(8, 0x2c)], ['Bildschirm sperren', combo(9, ch('Q'))], ['Mission Control', combo(1, 0x52)], ['App-Wechsler', combo(8, 0x2b)], ['Emoji', combo(9, 0x2c)], ['Programm beenden', combo(8, ch('Q'))]]
-      : [['Bereich fotografieren', combo(10, ch('S'))], ['Bildschirm sperren', combo(8, ch('L'))], ['Zwischenablage-Verlauf', combo(8, ch('V'))], ['Desktop zeigen', combo(8, ch('D'))], ['Explorer', combo(8, ch('E'))], ['Aufgabenansicht', combo(8, 0x2b)], ['Emoji', combo(8, ch('.'))], ['Fenster schließen', combo(4, 0x3d)], ['Task-Manager', combo(3, 0x29)]];
+      ? [['Capture area', combo(10, ch('4'))], ['Capture to clipboard', combo(11, ch('4'))], ['Capture menu', combo(10, ch('5'))], ['Spotlight', combo(8, 0x2c)], ['Lock screen', combo(9, ch('Q'))], ['Mission Control', combo(1, 0x52)], ['App switcher', combo(8, 0x2b)], ['Emoji', combo(9, 0x2c)], ['Quit app', combo(8, ch('Q'))]]
+      : [['Capture area', combo(10, ch('S'))], ['Lock screen', combo(8, ch('L'))], ['Clipboard history', combo(8, ch('V'))], ['Show desktop', combo(8, ch('D'))], ['Explorer', combo(8, ch('E'))], ['Task view', combo(8, 0x2b)], ['Emoji', combo(8, ch('.'))], ['Close window', combo(4, 0x3d)], ['Task Manager', combo(3, 0x29)]];
     const l = (codes, t = 0) => codes.map(c => { const v = ((t << 24) | c) >>> 0; return [label(v, mac, de), v]; });
     return [
-      { id: 'zeichen', name: T('Zeichen'), items: l([...range(0x04, 0x1d)].sort((a, b) => (de ? DE : US)[a] < (de ? DE : US)[b] ? -1 : 1).concat(range(0x1e, 0x27), range(0x2d, 0x31), range(0x33, 0x38), 0x64)) },
-      { id: 'steuer', name: T('Steuerung'), items: l([0x29, 0x2b, 0x28, 0x2a, 0x2c, 0x4c, 0x49, 0x4a, 0x4d, 0x4b, 0x4e, 0x50, 0x51, 0x52, 0x4f, 0x39, 0x46, 0x47, 0x48, 0x65]).concat(l(range(0xe0, 0xe7), 6), [['Fn', 0x20000000]]) },
-      { id: 'f', name: T('F-Tasten'), items: l([...range(0x3a, 0x45), ...range(0x68, 0x73)]) },
-      { id: 'num', name: T('Ziffernblock'), items: l([...range(0x59, 0x62), 0x63, 0x85, 0x54, 0x55, 0x56, 0x57, 0x58, 0x53, 0x67]) },
-      { id: 'kuerzel', name: T('Kürzel'), combo: true, items: common.concat(sys).map(([n, v]) => [T(n), v]) },
-      de ? { id: 'umlaute', name: T('Sonderzeichen'), items: mac ? DE_MAC : DE_WIN } : { id: 'umlaute', name: T('Umlaute'), items: mac ? GERMAN_MAC : GERMAN_WIN },
-      { id: 'medien', name: T('Medien'), items: l(Object.keys(MEDIA).map(Number), 4) },
-      { id: 'maus', name: T('Maus'), items: l(Object.keys(MOUSE).map(Number), 7) },
-      { id: 'tastatur', name: T('Tastatur'), items: [0x0c000100, 0x0c000200, 0x0b000300, 0x12000300, 0x0e00000c, 0x0e00000d, 0x0e00000e, 0x0e00000f, 0x0e000012].map(v => [T(SPECIAL[v]), v]).concat([[T('Keine Funktion'), 0]]) },
+      { id: 'chars', name: T('Characters'), items: l([...range(0x04, 0x1d)].sort((a, b) => (de ? DE : US)[a] < (de ? DE : US)[b] ? -1 : 1).concat(range(0x1e, 0x27), range(0x2d, 0x31), range(0x33, 0x38), 0x64)) },
+      { id: 'control', name: T('Control'), items: l([0x29, 0x2b, 0x28, 0x2a, 0x2c, 0x4c, 0x49, 0x4a, 0x4d, 0x4b, 0x4e, 0x50, 0x51, 0x52, 0x4f, 0x39, 0x46, 0x47, 0x48, 0x65]).concat(l(range(0xe0, 0xe7), 6), [['Fn', 0x20000000]]) },
+      { id: 'f', name: T('F keys'), items: l([...range(0x3a, 0x45), ...range(0x68, 0x73)]) },
+      { id: 'num', name: T('Numpad'), items: l([...range(0x59, 0x62), 0x63, 0x85, 0x54, 0x55, 0x56, 0x57, 0x58, 0x53, 0x67]) },
+      { id: 'shortcuts', name: T('Shortcuts'), combo: true, items: common.concat(sys).map(([n, v]) => [T(n), v]) },
+      de ? { id: 'intl', name: T('Symbols'), items: mac ? DE_MAC : DE_WIN } : { id: 'intl', name: T('German'), items: mac ? GERMAN_MAC : GERMAN_WIN },
+      { id: 'media', name: T('Media'), items: l(Object.keys(MEDIA).map(Number), 4) },
+      { id: 'mouse', name: T('Mouse'), items: l(Object.keys(MOUSE).map(Number), 7) },
+      { id: 'keyboard', name: T('Keyboard'), items: [0x0c000100, 0x0c000200, 0x0b000300, 0x12000300, 0x0e00000c, 0x0e00000d, 0x0e00000e, 0x0e00000f, 0x0e000012].map(v => [T(SPECIAL[v]), v]).concat([[T('No function'), 0]]) },
     ];
   }
   root.Keys = { label, get, set, slotOf, freeSlot, groups, CODES, MODCODES };

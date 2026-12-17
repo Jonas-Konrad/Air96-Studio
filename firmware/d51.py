@@ -1,5 +1,5 @@
 import sys
-# Kleiner 8051-Disassembler. Aufruf: python3 d51.py <ausgelesen.hex> <starthex> <anzahl>
+# Small 8051 disassembler. Usage: python3 d51.py <dump.hex> <start-hex> <count>
 import patch
 d=patch.read_hex(sys.argv[1], 0x10000) if __name__=='__main__' else bytes(0x10000)
 def rel(pc,off): return (pc+ (off-256 if off>127 else off))&0xffff

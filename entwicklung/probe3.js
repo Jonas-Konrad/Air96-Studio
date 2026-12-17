@@ -1,2 +1,0 @@
-const HID=require('./app/node_modules/node-hid');const p=HID.devices(0x5ac,0x24f).find(d=>d.usagePage==0xff00);const h=new HID.HID(p.path,{nonExclusive:true});
-for(const b of [0xbc,0xc0]){h.sendFeatureReport([5,0x89,b,0,0,0]);const r=Buffer.from(h.getFeatureReport(6,1032));console.log(b.toString(16),r.length,r.subarray(0,8).toString('hex'));require('fs').writeFileSync('sicherung/original_farben_89'+b.toString(16)+'.bin',r,{flag:'wx'});for(let i=8;i<r.length;i+=126)console.log((i-8),r.subarray(i,i+126).toString('hex'))}h.close()
