@@ -8,6 +8,7 @@
     'Die Firmware der Tastatur wird ausgelesen, geprüft, angepasst und neu geschrieben (etwa 30 Sekunden). Belegung und Licht bleiben erhalten, die Makroplätze 8–31 werden geleert. Währenddessen das Kabel nicht ziehen. Der Bootloader wird nicht verändert; bricht etwas ab, lässt sich die Firmware hier erneut schreiben. Nur für die Air96 V1 mit Firmware 1.07, auf eigenes Risiko.': 'The keyboard firmware is read, checked, modified and written back (about 30 seconds). Key assignments and lighting are kept, macro slots 8–31 are cleared. Do not unplug the cable meanwhile. The bootloader is not changed; if anything fails, the firmware can be written again here. Only for the Air96 V1 with firmware 1.07, at your own risk.',
     'Die Firmware der Tastatur kennt diese Ebene nicht. Es wurde nichts geschrieben.': 'The keyboard firmware does not know this layer. Nothing was written.',
     'Option rechts': 'Right Option',
+    'In diesem Profil sendet keine Taste {0}. Lege {0} unter „Normal“ auf eine Taste, damit diese Ebene greift.': 'No key in this profile sends {0}. Assign {0} to a key under "Normal" so this layer can work.',
     'wie gewohnt': 'as usual',
     'Leere Tasten verhalten sich mit gedrückter {0}-Taste wie gewohnt. Eine Belegung dieser Ebene kommt ohne {0} an, außer sie enthält {0} selbst.': 'Empty keys behave as usual while {0} is held. An assignment on this layer is sent without {0} unless it contains {0} itself.',
     'Mit {0}': 'With {0}',

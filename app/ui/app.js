@@ -27,6 +27,9 @@ const factoryV = (i, layer) => isX(layer) ? 0 : Keys.get(FACTORY[S.profile], i, 
 const changedIn = p => S.maps ? LAYOUT.filter(k => differs(p, k[5])).length : 0;
 const differs = (p, i) => ['base', 'fn', ...EXTRA.filter(has)].some(l => getV(p, i, l) !== getV(p, i, l, true));
 const layersChanged = () => EXTRA.filter(l => has(l) && [0, 1].some(p => S.lay[l][p].some((v, i) => v !== S.dev.layers[l][p][i])));
+// Sendet eine Taste des Profils den Modifikator der Ebene? (Typ 06 oder 00 mit Code E1/E5, E2, E6)
+const MODCODE = { shift: [0xe1, 0xe5], alt: [0xe2], altgr: [0xe6] };
+const modKeyMissing = l => !LAYOUT.some(k => { const v = Keys.get(map(), k[5], 'base') >>> 0; return [0, 6].includes(v >>> 24) && !(v >> 8 & 0xff) && MODCODE[l].includes(v & 0xff); });
 // Name des Modifikators je Ebene (Mac: Option)
 const modName = l => ({ shift: 'Shift', alt: S.profile ? 'Alt' : 'Option', altgr: S.profile ? 'AltGr' : T('Option rechts') })[l];
 window.hasUnsaved = () => !!(S.online && (changedIn(0) || changedIn(1)));
@@ -77,7 +80,7 @@ function render() {
   document.querySelectorAll('#profile button').forEach(b => pressed(b, +b.dataset.p === S.profile));
   document.querySelectorAll('#tabs button').forEach(b => pressed(b, b.dataset.t === S.tab));
   const other = S.dev.light.active !== S.profile ? T('Der Schalter an der Tastatur steht auf {0}. Du bearbeitest das andere Profil.', S.dev.light.active ? 'Windows' : 'Mac') + ' ' : '';
-  $('#hint').textContent = other + (S.tab === 'keys' && isX(S.layer) ? T('Leere Tasten verhalten sich mit gedrückter {0}-Taste wie gewohnt. Eine Belegung dieser Ebene kommt ohne {0} an, außer sie enthält {0} selbst.', modName(S.layer)) : '') + T(S.tab === 'keys' ? (isX(S.layer) ? '' : S.layer === 'fn' ? 'Leere Tasten verhalten sich mit gedrückter Fn-Taste wie ohne.' : S.sel === null ? 'Taste anklicken und neue Belegung wählen.' : 'Ein Punkt markiert Tasten, die vom Werkszustand abweichen.') : S.tab === 'light' && light().custom ? 'Tasten anklicken oder überstreichen, um sie einzufärben.' : S.tab === 'light' ? 'Änderungen am Licht werden sofort in der Tastatur gespeichert.' : 'Änderungen an den Streifen werden sofort in der Tastatur gespeichert.');
+  $('#hint').textContent = other + (S.tab === 'keys' && isX(S.layer) ? (modKeyMissing(S.layer) ? T('In diesem Profil sendet keine Taste {0}. Lege {0} unter „Normal“ auf eine Taste, damit diese Ebene greift.', modName(S.layer)) + ' ' : '') + T('Leere Tasten verhalten sich mit gedrückter {0}-Taste wie gewohnt. Eine Belegung dieser Ebene kommt ohne {0} an, außer sie enthält {0} selbst.', modName(S.layer)) : '') + T(S.tab === 'keys' ? (isX(S.layer) ? '' : S.layer === 'fn' ? 'Leere Tasten verhalten sich mit gedrückter Fn-Taste wie ohne.' : S.sel === null ? 'Taste anklicken und neue Belegung wählen.' : 'Ein Punkt markiert Tasten, die vom Werkszustand abweichen.') : S.tab === 'light' && light().custom ? 'Tasten anklicken oder überstreichen, um sie einzufärben.' : S.tab === 'light' ? 'Änderungen am Licht werden sofort in der Tastatur gespeichert.' : 'Änderungen an den Streifen werden sofort in der Tastatur gespeichert.');
   renderBoard(); const f = document.activeElement?.dataset?.f; $('#panel').replaceChildren(...({ keys: keysPanel, light: lightPanel, side: sidePanel })[S.tab]()); if (f) document.querySelector(`[data-f="${f}"]`)?.focus();
   const n = changedIn(0) + changedIn(1); $('#savebar').hidden = !n; $('#count').textContent = n === 1 ? T('1 Taste geändert') : T('{0} Tasten geändert', n); $('#save').disabled = S.busy;
 }
