@@ -23,7 +23,7 @@
 | ![Keys](images/keys.png) | ![Key lights](images/lights.png) | ![Side lights](images/side-lights.png) |
 
 ## Download
-Builds for macOS (Apple silicon) and Windows (x64) are attached to the [releases](https://github.com/Jonas-Konrad/Air96-Studio/releases) when available, or build them yourself (see below). Installation and usage: [docs/user-guide.md](docs/user-guide.md).
+**[Download the latest release](https://github.com/Jonas-Konrad/Air96-Studio/releases/latest)**: DMG or ZIP for macOS (Apple silicon) and a ZIP with `Air96 Studio.exe` for Windows (x64). Or build it yourself (see below). Installation and usage: [docs/user-guide.md](docs/user-guide.md).
 
 ## Custom firmware: Shift, Alt and AltGr layers
 The stock firmware 1.07 only knows “Normal” and “With Fn”. The patch in [`firmware/`](firmware/) adds three layers:
@@ -35,6 +35,8 @@ The stock firmware 1.07 only knows “Normal” and “With Fn”. The patch in 
 | With AltGr | right Alt (AltGr) | right Option |
 
 **Where does it fit?** The stock firmware has no room for extra layers, so I went looking: there is an unused block of flash at 0xD180–0xD3FF (640 bytes) that now holds the 383-byte patch, and the three layer tables (2 profiles × 128 keys × 4 bytes each) live on the flash pages of macro slots 8–31. That way the whole extension fits into the existing memory without touching anything the keyboard needs.
+
+![Shift layer: US characters on a German system](images/shift-layer.png)
 
 Priority is Fn > AltGr > Alt > Shift. Keys without an entry on the active layer behave as usual. A typical use: keep the computer on the German layout, but make the keyboard type what US keycaps show (Shift+2 = @, Shift+7 = & …).
 
