@@ -18,7 +18,7 @@
     'Bereich fotografieren': 'Capture area', 'Foto in Zwischenablage': 'Capture to clipboard', 'Aufnahme-Menü': 'Capture menu', 'Spotlight': 'Spotlight', 'Bildschirm sperren': 'Lock screen', 'Mission Control': 'Mission Control', 'App-Wechsler': 'App switcher', 'Emoji': 'Emoji', 'Programm beenden': 'Quit app',
     'Zwischenablage-Verlauf': 'Clipboard history', 'Desktop zeigen': 'Show desktop', 'Explorer': 'Explorer', 'Aufgabenansicht': 'Task view', 'Fenster schließen': 'Close window', 'Task-Manager': 'Task Manager',
     // groups
-    'Zeichen': 'Characters', 'Steuerung': 'Control', 'F-Tasten': 'F keys', 'Ziffernblock': 'Numpad', 'Kürzel': 'Shortcuts', 'Medien': 'Media', 'Maus': 'Mouse', 'Tastatur': 'Keyboard', 'Umlaute': 'German',
+    'Zeichen': 'Characters', 'Steuerung': 'Control', 'F-Tasten': 'F keys', 'Ziffernblock': 'Numpad', 'Kürzel': 'Shortcuts', 'Medien': 'Media', 'Maus': 'Mouse', 'Tastatur': 'Keyboard', 'Umlaute': 'German', 'Sonderzeichen': 'Symbols',
     // effects, colors
     'Aus': 'Off', 'Dauerlicht': 'Solid', 'Atmend': 'Breathing', 'Regenbogenrad': 'Rainbow wheel', 'Regenbogen-Roulette': 'Rainbow roulette', 'Wegblitzen': 'Flash away', 'Wellenringe': 'Ripples', 'Sternenfunkeln': 'Twinkling stars', 'Neonstrom': 'Neon stream', 'Reaktion auf Tasten': 'Reactive', 'Sinuswelle': 'Sine wave', 'Windmühle': 'Windmill', 'Bunter Wasserfall': 'Colorful waterfall', 'Blüte': 'Blossom',
     'Regenbogen': 'Rainbow', 'Farbzyklus': 'Color cycle', 'Einfarbig': 'Single color', 'Farbe läuft': 'Running color', 'Rot': 'Red', 'Grün': 'Green', 'Blau': 'Blue', 'Gelb': 'Yellow', 'Pink': 'Pink', 'Hellblau': 'Light blue', 'Orange': 'Orange',
@@ -29,6 +29,7 @@
     'Muss zum Tastaturlayout passen, das in macOS oder Windows eingestellt ist. Für Ä, Ö, Ü und ß „Deutsch“ wählen. Die Programmsprache spielt dafür keine Rolle.': 'Must match the keyboard layout set in macOS or Windows. Choose “German” for Ä, Ö, Ü and ß. The app language does not matter for this.',
     'Für das US-Layout: In Windows das Tastaturlayout „US-International“ einstellen. Die Zeichen kommen dann über AltGr, z. B. ä = AltGr+Q. Mit gedrückter Shift-Taste entstehen auch die Großbuchstaben.': 'For the US layout: set the Windows keyboard layout to “US-International”. The characters then come via AltGr, e.g. ä = AltGr+Q. Holding Shift gives the capital letters too.',
     'Für das Layout „US“ oder „ABC“ in macOS. Ä, Ö und Ü brauchen dort zwei Anschläge (Option+U, dann der Buchstabe) und lassen sich deshalb nicht auf eine Taste legen.': 'For the “U.S.” or “ABC” layout in macOS. Ä, Ö and Ü take two keystrokes there (Option+U, then the letter), so they cannot be put on a single key.',
+    'Zeichen, für die man auf der deutschen Tastatur Shift oder AltGr (Mac: Option) braucht. Sie liegen dann ohne Zusatztaste auf einer Taste, z. B. Fn+Q = @.': 'Characters that need Shift or AltGr (Mac: Option) on a German keyboard. They then sit on a key without an extra modifier, e.g. Fn+Q = @.',
     'Layout: Deutsch': 'Layout: German', 'Layout: US': 'Layout: US', 'Ä, Ö, Ü und ß anzeigen (Layout Deutsch)': 'Show Ä, Ö, Ü and ß (German layout)',
     'Air96 verbunden': 'Air96 connected', 'Nicht verbunden': 'Not connected',
     'macOS blockiert den Zugriff auf die Air96': 'macOS is blocking access to the Air96', 'Die Air96 antwortet nicht': 'The Air96 is not responding',

@@ -40,6 +40,13 @@ for (const c of 'äöüÄÖÜß€§°´²³µ') assert.ok(win.some(i => i[0] ==
 assert.equal(win.find(i => i[0] === 'ä')[1], 0x00004014); assert.equal(win.find(i => i[0] === 'Ä')[1], 0x00004214); assert.equal(win.find(i => i[0] === 'ß')[1], 0x00004016);
 for (const [c, v] of win) { assert.equal(K.label(v, false, false), c); assert.equal(K.label(((v & ~0x4000) | 0x0500) >>> 0, false, false), c); }
 for (const [c, v] of macG) assert.equal(K.label(v, true, false), c);
-assert.ok(!K.groups(false, true).some(g => g.id === 'umlaute')); assert.equal(K.label(0x00004014, false, true), T('AltGr+') + 'Q');
+// Deutsches Layout: alle Zeichen mit Shift oder AltGr / Option
+const dw = K.groups(false, true).find(g => g.id === 'umlaute').items, dm = K.groups(true, true).find(g => g.id === 'umlaute').items;
+for (const c of '!"§$%&/()=?`°*\';:_>@€{[]}\\~|²³µ') assert.ok(dw.some(i => i[0] === c), 'Windows Deutsch fehlt ' + c);
+for (const c of '!"§$%&/()=?`*\';:_@€{[]}\\|µ') assert.ok(dm.some(i => i[0] === c), 'Mac Deutsch fehlt ' + c);
+assert.equal(dw.find(i => i[0] === '@')[1], 0x00004014); assert.equal(dw.find(i => i[0] === '"')[1], 0x0000021f); assert.equal(dm.find(i => i[0] === '@')[1], 0x0000040f);
+for (const [c, v] of dw) assert.equal(K.label(v, false, true), c); for (const [c, v] of dm) assert.equal(K.label(v, true, true), c);
+assert.equal(new Set(dw.map(i => i[1])).size, dw.length); assert.equal(new Set(dm.map(i => i[1])).size, dm.length);
+assert.equal(K.label(0x00000514, false, true), '@'); assert.equal(K.label(0x00000514, false, false), 'ä');
 assert.equal(new Set(win.map(i => i[1])).size, win.length);
 console.log('Alle Prüfungen bestanden');

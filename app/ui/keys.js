@@ -28,14 +28,20 @@
   const GERMAN_WIN = [['ä', cmb(0x40, 0x14)], ['ö', cmb(0x40, 0x13)], ['ü', cmb(0x40, 0x1c)], ['Ä', cmb(0x42, 0x14)], ['Ö', cmb(0x42, 0x13)], ['Ü', cmb(0x42, 0x1c)], ['ß', cmb(0x40, 0x16)],
     ['€', cmb(0x40, 0x22)], ['§', cmb(0x42, 0x16)], ['°', cmb(0x42, 0x33)], ['´', cmb(0x40, 0x34)], ['²', cmb(0x40, 0x1f)], ['³', cmb(0x40, 0x20)], ['µ', cmb(0x40, 0x10)]];
   const GERMAN_MAC = [['ß', cmb(0x04, 0x16)], ['€', cmb(0x06, 0x1f)], ['§', cmb(0x04, 0x23)], ['°', cmb(0x06, 0x25)], ['µ', cmb(0x04, 0x10)]];
+  // Deutsches Layout: Zeichen, die dort Shift, AltGr (Windows) oder Option (macOS) brauchen
+  const SHIFT_DE = [['!', 0x1e], ['"', 0x1f], ['§', 0x20], ['$', 0x21], ['%', 0x22], ['&', 0x23], ['/', 0x24], ['(', 0x25], [')', 0x26], ['=', 0x27], ['?', 0x2d], ['`', 0x2e], ['*', 0x30], ['\'', 0x31], [';', 0x36], [':', 0x37], ['_', 0x38]];
+  const SHIFT_DE_WIN = [['°', 0x35], ['>', 0x64]]; // auf dem Mac liegen ^ und < > auf anderen Codes
+  const DE_WIN = [...SHIFT_DE, ...SHIFT_DE_WIN].map(([c, k]) => [c, cmb(0x02, k)]).concat([['@', 0x14], ['€', 0x08], ['{', 0x24], ['[', 0x25], [']', 0x26], ['}', 0x27], ['\\', 0x2d], ['~', 0x30], ['|', 0x64], ['²', 0x1f], ['³', 0x20], ['µ', 0x10]].map(([c, k]) => [c, cmb(0x40, k)]));
+  const DE_MAC = SHIFT_DE.map(([c, k]) => [c, cmb(0x02, k)]).concat([['@', 0x0f], ['€', 0x08], ['[', 0x22], [']', 0x23], ['|', 0x24], ['{', 0x25], ['}', 0x26], ['µ', 0x10]].map(([c, k]) => [c, cmb(0x04, k)]), [['\\', cmb(0x06, 0x24)]]);
   // Strg+Alt wirkt unter Windows wie AltGr, so angelegte Tasten zeigen ebenfalls das Zeichen
-  const GERMAN_LABEL = { win: Object.fromEntries(GERMAN_WIN.flatMap(([c, v]) => [[v, c], [((v & ~0x4000) | 0x0500) >>> 0, c]])), mac: Object.fromEntries(GERMAN_MAC.map(([c, v]) => [v, c])) };
+  const withCtrlAlt = list => Object.fromEntries(list.flatMap(([c, v]) => [[v, c]].concat(v & 0x4000 ? [[((v & ~0x4000) | 0x0500) >>> 0, c]] : [])));
+  const GERMAN_LABEL = { win: withCtrlAlt(GERMAN_WIN), mac: Object.fromEntries(GERMAN_MAC.map(([c, v]) => [v, c])), dewin: withCtrlAlt(DE_WIN), demac: Object.fromEntries(DE_MAC.map(([c, v]) => [v, c])) };
   const type = v => v >>> 24;
   function label(v, mac, de) {
     v >>>= 0;
     if (!v) return T('Keine Funktion');
     if (SPECIAL[v]) return T(SPECIAL[v]);
-    if (!de && GERMAN_LABEL[mac ? 'mac' : 'win'][v]) return GERMAN_LABEL[mac ? 'mac' : 'win'][v];
+    const extra = GERMAN_LABEL[(de ? 'de' : '') + (mac ? 'mac' : 'win')][v]; if (extra) return extra;
     const code = v & 0xff, mods = (v >>> 8) & 0xff;
     const M = mac ? MODS_MAC : MODS_WIN;
     if ((type(v) === 6 || type(v) === 0) && code >= 0xe0 && code <= 0xe7 && !mods) return T(M[code.toString(16)]);
@@ -103,7 +109,7 @@
       { id: 'f', name: T('F-Tasten'), items: l([...range(0x3a, 0x45), ...range(0x68, 0x73)]) },
       { id: 'num', name: T('Ziffernblock'), items: l([...range(0x59, 0x62), 0x63, 0x85, 0x54, 0x55, 0x56, 0x57, 0x58, 0x53, 0x67]) },
       { id: 'kuerzel', name: T('Kürzel'), combo: true, items: common.concat(sys).map(([n, v]) => [T(n), v]) },
-      ...(de ? [] : [{ id: 'umlaute', name: T('Umlaute'), items: mac ? GERMAN_MAC : GERMAN_WIN }]),
+      de ? { id: 'umlaute', name: T('Sonderzeichen'), items: mac ? DE_MAC : DE_WIN } : { id: 'umlaute', name: T('Umlaute'), items: mac ? GERMAN_MAC : GERMAN_WIN },
       { id: 'medien', name: T('Medien'), items: l(Object.keys(MEDIA).map(Number), 4) },
       { id: 'maus', name: T('Maus'), items: l(Object.keys(MOUSE).map(Number), 7) },
       { id: 'tastatur', name: T('Tastatur'), items: [0x0c000100, 0x0c000200, 0x0b000300, 0x12000300, 0x0e00000c, 0x0e00000d, 0x0e00000e, 0x0e00000f, 0x0e000012].map(v => [T(SPECIAL[v]), v]).concat([[T('Keine Funktion'), 0]]) },
