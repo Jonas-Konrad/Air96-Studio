@@ -31,7 +31,7 @@ const layersChanged = () => EXTRA.filter(l => has(l) && [0, 1].some(p => S.lay[l
 const MODCODE = { shift: [0xe1, 0xe5], alt: [0xe2], altgr: [0xe6] };
 const modKeyMissing = l => !LAYOUT.some(k => { const v = Keys.get(map(), k[5], 'base') >>> 0; return [0, 6].includes(v >>> 24) && !(v >> 8 & 0xff) && MODCODE[l].includes(v & 0xff); });
 // Modifier name per layer (Mac: Option)
-const modName = l => ({ shift: 'Shift', alt: S.profile ? 'Alt' : 'Option', altgr: S.profile ? 'Alt R' : T('Right Option') })[l];
+const modName = l => ({ shift: 'Shift', alt: S.profile ? 'Alt' : 'Option', altgr: S.profile ? 'AltGr' : T('Right Option') })[l];
 window.hasUnsaved = () => !!(S.online && (changedIn(0) || changedIn(1)));
 
 let toastT;
