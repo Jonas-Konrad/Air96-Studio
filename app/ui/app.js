@@ -2,7 +2,7 @@
 const $ = s => document.querySelector(s), api = window.air96;
 const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) k in e ? (e[k] = v) : e.setAttribute(k, v); e.append(...kids); return e; };
 const pressed = (b, on) => b.setAttribute('aria-pressed', !!on);
-const S = { online: false, busy: false, dev: null, maps: null, profile: 0, tab: 'keys', sel: null, layer: 'base', group: 'chars', mods: 0, capture: false, german: navigator.language.startsWith('de'), paint: '#ff3b1f', slot: 0 };
+const S = { online: false, busy: false, dev: null, maps: null, profile: 0, tab: 'keys', sel: null, layer: 'base', group: 'letters', mods: 0, capture: false, german: navigator.language.startsWith('de'), paint: '#ff3b1f', slot: 0 };
 try { const g = localStorage.getItem('german'); if (g) S.german = g === '1'; T.set(localStorage.getItem('lang')); } catch { }
 api.setLang(T.lang());
 
@@ -132,12 +132,13 @@ function keysPanel() {
   if (g.combo) {
     out.push(items(g.items));
     const names = mac ? ['⌃ Ctrl', '⇧ Shift', '⌥ Option', '⌘ Cmd'] : [T('Ctrl'), 'Shift', 'Alt', 'Win'];
-    const sel = el('select', { ariaLabel: T('Key for the shortcut') }, el('option', { textContent: T('Choose key'), value: '' }), ...groups.filter(x => ['chars', 'control', 'f', 'num'].includes(x.id)).flatMap(x => x.items).filter(([, c]) => c < 0xe0).map(([n, c]) => el('option', { textContent: n, value: c })));
+    const sel = el('select', { ariaLabel: T('Key for the shortcut') }, el('option', { textContent: T('Choose key'), value: '' }), ...groups.filter(x => ['letters', 'symbols', 'control', 'f', 'num'].includes(x.id)).flatMap(x => x.items).filter(([, c]) => c < 0xe0).map(([n, c]) => el('option', { textContent: n, value: c })));
     sel.onchange = () => { if (sel.value) assign(((S.mods << 8) | +sel.value) >>> 0); };
     out.push(el('div', { className: 'row' }, el('span', { textContent: T('Custom shortcut:') }), el('div', { className: 'items' }, ...names.map((n, i) => { const b = el('button', { textContent: n, onclick: () => { S.mods ^= 1 << i; render(); } }); b.dataset.f = 'm' + i; pressed(b, S.mods >> i & 1); return b; })), sel));
   } else out.push(items(g.items));
-  if (g.id === 'intl') out.push(el('p', { className: 'mute', textContent: T(S.german ? DE_HINT : mac ? UMLAUT_HINT_MAC : UMLAUT_HINT_WIN) }));
-  if (g.id === 'chars' && !S.german) out.push(el('div', { className: 'row' }, el('button', { className: 'quiet', textContent: T('Show Ä, Ö, Ü and ß (German layout)'), onclick: () => setLayout(true) })));
+  if (g.id === 'intl') out.push(el('p', { className: 'mute', textContent: T(mac ? UMLAUT_HINT_MAC : UMLAUT_HINT_WIN) }));
+  if (g.id === 'symbols' && S.german) out.push(el('p', { className: 'mute', textContent: T(DE_HINT) }));
+  if (g.id === 'letters' && !S.german) out.push(el('div', { className: 'row' }, el('button', { className: 'quiet', textContent: T('Show Ä, Ö, Ü and ß (German layout)'), onclick: () => setLayout(true) })));
   out.push(el('div', { className: 'row' }, el('div', { className: 'grow' }), lang, reset));
   return out;
 }

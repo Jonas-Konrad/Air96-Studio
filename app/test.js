@@ -32,7 +32,7 @@ for (const mac of [true, false]) for (const de of [true, false]) {
   T.set('de'); const a = K.groups(mac, de); T.set('en'); const b = K.groups(mac, de);
   assert.deepEqual(a.map(g => g.items.map(i => i[1])), b.map(g => g.items.map(i => i[1])));
   if (de) for (const c of 'ÄÖÜß') assert.ok(b[0].items.some(i => i[0] === c), c);
-  for (const g of b) if (!['chars', 'intl'].includes(g.id)) for (const [n] of g.items) assert.ok(!/[äöüßÄÖ]|Strg|Entf|Bild |Licht/.test(n.replace(/[^+⌘⇧⌃⌥]$/, '')), 'not translated: ' + n);
+  for (const g of b) if (!['letters', 'symbols', 'intl'].includes(g.id)) for (const [n] of g.items) assert.ok(!/[äöüßÄÖ]|Strg|Entf|Bild |Licht/.test(n.replace(/[^+⌘⇧⌃⌥]$/, '')), 'not translated: ' + n);
 }
 // German characters on the US layout: Windows via AltGr (US-International), macOS via Option
 const win = K.groups(false, false).find(g => g.id === 'intl').items, macG = K.groups(true, false).find(g => g.id === 'intl').items;
@@ -41,7 +41,7 @@ assert.equal(win.find(i => i[0] === 'ä')[1], 0x00004014); assert.equal(win.find
 for (const [c, v] of win) { assert.equal(K.label(v, false, false), c); assert.equal(K.label(((v & ~0x4000) | 0x0500) >>> 0, false, false), c); }
 for (const [c, v] of macG) assert.equal(K.label(v, true, false), c);
 // German layout: all characters with Shift or AltGr / Option
-const dw = K.groups(false, true).find(g => g.id === 'intl').items, dm = K.groups(true, true).find(g => g.id === 'intl').items;
+const dw = K.groups(false, true).find(g => g.id === 'symbols').items, dm = K.groups(true, true).find(g => g.id === 'symbols').items;
 for (const c of '!"§$%&/()=?`°*\';:_>@€{[]}\\~|²³µ') assert.ok(dw.some(i => i[0] === c), 'Windows German missing ' + c);
 for (const c of '!"§$%&/()=?`*\';:_@€{[]}\\|µ') assert.ok(dm.some(i => i[0] === c), 'Mac German missing ' + c);
 assert.equal(dw.find(i => i[0] === '@')[1], 0x00004014); assert.equal(dw.find(i => i[0] === '"')[1], 0x0000021f); assert.equal(dm.find(i => i[0] === '@')[1], 0x0000040f);
