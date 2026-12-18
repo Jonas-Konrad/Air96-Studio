@@ -140,7 +140,7 @@
     'Task view': 'Aufgabenansicht',
     'Close window': 'Fenster schließen',
     'Task Manager': 'Task-Manager',
-    'Characters': 'Zeichen',
+    'Characters': 'Zeichen', 'Letters & digits': 'Buchstaben & Zahlen',
     'Control': 'Steuerung',
     'F keys': 'F-Tasten',
     'Numpad': 'Ziffernblock',
